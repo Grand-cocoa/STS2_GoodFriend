@@ -70,6 +70,27 @@ void Check(TypeDefinition patch, MethodDefinition? target)
         return;
     }
     count++;
+    if (patch.Name == "KeyboardBeforeHandCleanup")
+    {
+        // 球槽被动应先于读取手牌和虚无消耗。升级游戏时检查这个玩家回合末的实际插入点。
+        var instructions = target.Body.Instructions;
+        int[] Calls(string type, string name) => instructions
+            .Where(i => i.Operand is MethodReference m && m.DeclaringType.Name == type && m.Name == name)
+            .Select(i => i.Offset).ToArray();
+        var orbs = Calls("OrbQueue", "BeforeTurnEnd");
+        var piles = Calls("PileTypeExtensions", "GetPile");
+        var exhaust = Calls("CardCmd", "Exhaust");
+        if (orbs.Length != 1 || piles.Length == 0 || exhaust.Length == 0 || orbs[0] >= piles[0] || piles[0] >= exhaust[0])
+            errors.Add($"{target.FullName} 的球槽、手牌及虚无消耗顺序与代行结算不符。");
+    }
+    if (patch.Name is "KeyboardInspectPreview" or "KeyboardGridPreview")
+    {
+        // 每个预览入口只关联当前复制品的一次显示克隆。
+        int clones = target.Body.Instructions.Count(i => i.Operand is MethodReference method
+            && method.DeclaringType.FullName == "MegaCrit.Sts2.Core.Models.AbstractModel"
+            && method.Name == "MutableClone" && method.Parameters.Count == 0);
+        if (clones != 1) errors.Add($"{target.FullName} 应有一处预览克隆调用，实际有 {clones} 处。");
+    }
     if (patch.Name == "KeepPotUntilTurnEnd")
     {
         // 保险补丁拦截外层入口，留锅补丁只替换异步状态机中的批量清牌调用。

@@ -1,9 +1,41 @@
 using System.Reflection;
 using System.Reflection.Emit;
 using HarmonyLib;
+using MegaCrit.Sts2.Core.Entities.Orbs;
 using MegaCrit.Sts2.Core.Runs;
 
 namespace GoodFriend;
+
+/// <summary>原版先等待球槽被动，再检查该玩家的手牌并处理虚无；在这个交界点判定「代行」。</summary>
+[HarmonyPatch(typeof(CombatManager), "DoTurnEnd")]
+[HarmonyPatch(MethodType.Async)]
+internal static class KeyboardBeforeHandCleanup
+{
+    private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+    {
+        var beforeTurnEnd = AccessTools.Method(typeof(OrbQueue), nameof(OrbQueue.BeforeTurnEnd));
+        var settle = AccessTools.Method(typeof(KeyboardBeforeHandCleanup), nameof(AfterOrbs));
+        foreach (var instruction in instructions)
+        {
+            if (instruction.Calls(beforeTurnEnd))
+            {
+                instruction.opcode = OpCodes.Call;
+                instruction.operand = settle;
+            }
+            yield return instruction;
+        }
+    }
+
+    private static async Task AfterOrbs(OrbQueue orbs, PlayerChoiceContext ctx)
+    {
+        var recipient = (ctx as HookPlayerChoiceContext)?.Owner;
+        var state = recipient?.Creature.CombatState;
+        await orbs.BeforeTurnEnd(ctx);
+        if (recipient != null && state?.Players.Count > 1 && !CombatManager.Instance.IsOverOrEnding
+            && ReferenceEquals(recipient.Creature.CombatState, state))
+            await FriendCombat.For(state).SettleKeyboardHand(recipient);
+    }
+}
 
 [HarmonyPatch(typeof(CardModel), nameof(CardModel.IsValidTarget))]
 internal static class TeammateTarget

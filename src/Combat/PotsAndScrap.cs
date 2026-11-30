@@ -67,6 +67,7 @@ public sealed partial class FriendCombat
     public async Task AfterSideTurnEndLate(PlayerChoiceContext ctx, CombatSide side, IEnumerable<Creature> participants)
     {
         if (side != CombatSide.Player) return;
+        await FinishKeyboardTurn();
         foreach (var (collector, amount) in _scrap.Settle())
             if (collector.Creature.IsAlive) await Shield(collector, amount);
         foreach (var c in _temporaryEthereal) CardCmd.RemoveKeyword(c, CardKeyword.Ethereal);

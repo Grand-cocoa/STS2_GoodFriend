@@ -20,14 +20,12 @@ public sealed partial class FriendCombat
         internal int LastRound = -1;
     }
     internal readonly HashSet<Player> PaidWorkers = [];
-    internal readonly List<(Player Owner, Creature Target)> BrokenShields = [];
-    internal readonly List<(Player Owner, Player Friend, CardModel Copy, bool Upgraded)> Keyboards = [];
     internal readonly List<(Player Owner, Player Friend)> Potions = [];
     internal readonly List<Applause> ApplauseCards = [];
     internal readonly Dictionary<Player, int> FinalEnergy = [];
     private readonly Dictionary<Creature, HashSet<Player>> _hits = [];
     private readonly Dictionary<Creature, (Player Killer, Player[] Assistants)> _pendingAssists = [];
-    private readonly List<(CardPlay Play, HashSet<Creature> Targets, GfPot[] PotsBeforePlay)> _playing = [];
+    private readonly List<(CardPlay Play, GfPot[] PotsBeforePlay)> _playing = [];
     private readonly Dictionary<Player, int> _nextEnergy = [], _nextDraw = [], _thisDraw = [];
 
     internal void NextEnergy(Player player, int delta) => _nextEnergy[player] = _nextEnergy.GetValueOrDefault(player) + delta;
@@ -42,7 +40,7 @@ public sealed partial class FriendCombat
         var pots = HotPotRules.IsManualPlay(play.IsAutoPlay, play.IsFirstInSeries)
             ? OwnedPots(play.Player).OrderBy(NetCombatCardDb.Instance.GetCardId).ToArray()
             : [];
-        _playing.Add((play, [], pots));
+        _playing.Add((play, pots));
         return Task.CompletedTask;
     }
 
@@ -54,7 +52,6 @@ public sealed partial class FriendCombat
         {
             if (!_hits.TryGetValue(target, out var hitters)) _hits[target] = hitters = [];
             hitters.Add(attacker);
-            _playing.LastOrDefault(item => item.Play.Card == source).Targets?.Add(target);
         }
         if (!result.WasTargetKilled || result.Receiver.Side != CombatSide.Enemy) return;
         // 按实际承伤者读取可见标记；保留重复出牌者，死亡确认后逐份支付。
@@ -80,19 +77,7 @@ public sealed partial class FriendCombat
         Player player = card.Owner;
         var active = _playing.LastOrDefault(item => item.Play == play);
         _playing.Remove(active);
-        if (active.Targets != null)
-        {
-            foreach (var shield in BrokenShields.Where(s => s.Owner != player && active.Targets.Contains(s.Target)).ToArray())
-            {
-                BrokenShields.Remove(shield);
-                await PlayerCmd.GainEnergy(1, player);
-            }
-        }
-        foreach (var key in Keyboards.Where(k => k.Copy == card && k.Friend == player).ToArray())
-        {
-            Keyboards.Remove(key);
-            if (key.Upgraded && key.Owner.Creature.IsAlive) await CardPileCmd.Draw(ctx, key.Owner);
-        }
+        await OnKeyboardPlayed(ctx, card, play.Player);
         if (play.IsFirstInSeries && play.Resources.EnergySpent >= 2)
         {
             foreach (var perk in ApplauseCards.Where(a => a.Owner != player && a.Owner.Creature.IsAlive
@@ -142,16 +127,11 @@ public sealed partial class FriendCombat
     public async Task BeforeSideTurnEndVeryEarly(PlayerChoiceContext ctx, CombatSide side, IEnumerable<Creature> participants)
     {
         if (side != CombatSide.Player) return;
-        foreach (var key in Keyboards.ToArray())
-            if (key.Copy.Pile?.Type == PileType.Hand && key.Copy.Owner == key.Friend && key.Owner.Creature.IsAlive)
-                await Shield(key.Owner, 4);
-        Keyboards.Clear();
         await SettleLights(ctx);
         await ExplodePots(ctx);
         // 沿用玩家方回合末的到期时点，同时移除血条图标及其对应的赏金资格。
         var marks = _combat.Enemies.SelectMany(enemy => enemy.GetPowerInstances<GfAssistPower>()).ToArray();
         foreach (var mark in marks) await PowerCmd.Remove(mark);
-        BrokenShields.Clear();
         Potions.Clear();
     }
 }

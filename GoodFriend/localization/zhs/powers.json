@@ -1,4 +1,7 @@
 {
+  "GF_ENERGY_SPARK_POWER.title": "能量火花",
+  "GF_ENERGY_SPARK_POWER.description": "除施加者外，本回合下一次受到伤害时，给予攻击者{energyPrefix:energyIcons(1)}。",
+  "GF_ENERGY_SPARK_POWER.smartDescription": "除[gold]{ApplierName}[/gold]外，本回合下一次受到伤害时，给予攻击者{energyPrefix:energyIcons(1)}。",
   "GF_LIGHTS_OUT_POWER.title": "留人关灯",
   "GF_LIGHTS_OUT_POWER.description": "回合结束时，若只有一名玩家还有{energyPrefix:energyIcons(1)}，全体玩家获得{SoloBlock}点格挡。若有两名玩家以上还有{energyPrefix:energyIcons(1)}，全体玩家获得{SharedBlock}点格挡。若没有玩家有{energyPrefix:energyIcons(1)}，获得{VulnerableAmount}层易伤。",
   "GF_BORROW_ENERGY_DEBT.smartDescription": "下回合失去[blue]{Amount:abs()}[/blue]点{energyPrefix:energyIcons(1)}。",
@@ -15,8 +18,8 @@
   "GF_WORK_POLICY.description": "下一次因敌人攻击失去生命且存活时，回复 5 点生命。投保玩家下回合额外抽 1 张牌。",
   "GF_WORK_POLICY.smartDescription": "{Amount:choose(1):{}回合内|}下一次因敌人攻击失去生命且存活时，回复 5 点生命。{ApplierName}下回合额外抽 1 张牌。",
   "GF_ECHO_POWER.title": "俺也一样",
-  "GF_ECHO_POWER.description": "每回合，搭档在你第一张牌之后打出的第一张牌若与你的牌型相同，你们各获格挡。",
-  "GF_ECHO_POWER.smartDescription": "每回合，若{ApplierName}在{OwnerName}的第一张牌之后打出的第一张牌与其类型相同，两人各获得 {Amount} 点格挡。",
+  "GF_ECHO_POWER.description": "每回合打出的第一张牌与出牌者打出的第一张牌类型一致时，各获得格挡。",
+  "GF_ECHO_POWER.smartDescription": "每回合打出的第一张牌与[gold]{ApplierName}[/gold]打出的第一张牌类型一致时，各获得[blue]{Amount}[/blue]点格挡。",
   "GF_APPLAUSE_POWER.title": "老板大气",
   "GF_APPLAUSE_POWER.description": "队友实际花费至少 2 点能量打牌时触发，每回合一次。"
 }

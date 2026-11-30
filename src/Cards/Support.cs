@@ -1,5 +1,6 @@
 using MegaCrit.Sts2.Core.Models.Cards;
 using MegaCrit.Sts2.Core.HoverTips;
+using MegaCrit.Sts2.Core.Hooks;
 
 namespace GoodFriend;
 
@@ -61,13 +62,22 @@ public sealed class GfLightsOut() : FriendCard(1, CardType.Skill, CardRarity.Unc
 
 public sealed class GfSameHere() : TeammateCard(1, CardType.Power, CardRarity.Uncommon)
 {
+    public override bool GainsBlock => true;
+    protected override IEnumerable<DynamicVar> CanonicalVars => [new BlockVar(5, ValueProp.Move)];
     protected override Task PlayForTeammate(PlayerChoiceContext ctx, CardPlay play, Player teammate)
-        => PowerCmd.Apply<GfEchoPower>(ctx, teammate.Creature, Level(5, 6), Owner.Creature, this);
+    {
+        // 每张牌按出牌者当时的格挡修正计入配对。兑现时直接发放这个整数，不再重复加敏捷。
+        var block = DynamicVars.Block;
+        int amount = (int)Hook.ModifyBlock(CombatState!, Owner.Creature, block.BaseValue, block.Props, this, null, out _);
+        return PowerCmd.Apply<GfEchoPower>(ctx, teammate.Creature, amount, Owner.Creature, this);
+    }
+    protected override void OnUpgrade() => DynamicVars.Block.UpgradeValueBy(1);
 }
 
 public sealed class GfKeyboard() : TeammateCard(1, CardType.Skill, CardRarity.Rare)
 {
     public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Exhaust];
+    protected override IEnumerable<IHoverTip> ExtraHoverTips => [KeyboardMark.Hover(IsUpgraded)];
     protected override bool IsPlayable => Owner.PlayerCombatState?.Hand.Cards.Any(c => c.Type == CardType.Attack) == true;
     protected override async Task PlayForTeammate(PlayerChoiceContext ctx, CardPlay play, Player recipient)
     {
@@ -78,8 +88,7 @@ public sealed class GfKeyboard() : TeammateCard(1, CardType.Skill, CardRarity.Ra
         var copy = original.CreateCloneForPlayer(recipient);
         CardCmd.ApplyKeyword(copy, CardKeyword.Ethereal, CardKeyword.Exhaust);
         copy.SetToFreeThisTurn();
-        await CardPileCmd.AddGeneratedCardToCombat(copy, PileType.Hand, Owner);
-        Rules.Keyboards.Add((Owner, recipient, copy, IsUpgraded));
+        await Rules.GiveKeyboardCopy(Owner, recipient, copy, IsUpgraded);
     }
 }
 

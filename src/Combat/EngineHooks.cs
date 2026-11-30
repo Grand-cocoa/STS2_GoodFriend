@@ -24,7 +24,8 @@ public sealed class GfCombatHooks : AbstractModel
         ValueProp props, Creature target, CardModel? source)
     {
         _rules.RecordHit(dealer, result, props, target, source);
-        return Task.CompletedTask;
+        // 致死伤害也会经过此处，此时原版尚未清除敌人身上的火花。
+        return GfEnergySparkPower.OnHit(dealer, result);
     }
     public override Task AfterDamageReceived(PlayerChoiceContext ctx, Creature target, DamageResult result,
         ValueProp props, Creature? dealer, CardModel? source) => _rules.AfterDamageReceived(ctx, target, result, props, dealer, source);

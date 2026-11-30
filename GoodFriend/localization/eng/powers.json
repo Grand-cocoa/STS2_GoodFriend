@@ -1,4 +1,7 @@
 {
+  "GF_ENERGY_SPARK_POWER.title": "Energy Spark",
+  "GF_ENERGY_SPARK_POWER.description": "The next time another player damages this enemy this turn, that player gains {energyPrefix:energyIcons(1)}.",
+  "GF_ENERGY_SPARK_POWER.smartDescription": "The next time a player other than [gold]{ApplierName}[/gold] damages this enemy this turn, that player gains {energyPrefix:energyIcons(1)}.",
   "GF_LIGHTS_OUT_POWER.title": "Lights Out",
   "GF_LIGHTS_OUT_POWER.description": "At turn end, if exactly one player has {energyPrefix:energyIcons(1)} left, all players gain {SoloBlock} Block. If two or more have {energyPrefix:energyIcons(1)} left, all players gain {SharedBlock} Block. If no one has {energyPrefix:energyIcons(1)} left, gain {VulnerableAmount} Vulnerable.",
   "GF_BORROW_ENERGY_DEBT.smartDescription": "Lose [blue]{Amount:abs()}[/blue] Energy next turn.",
@@ -15,8 +18,8 @@
   "GF_WORK_POLICY.description": "The next time you lose HP to an enemy attack and survive, heal 5 HP. The player who insured you draws 1 extra card next turn.",
   "GF_WORK_POLICY.smartDescription": "The next time you lose HP to an enemy attack{Amount:choose(1): within {} turn|} and survive, heal 5 HP. {ApplierName} draws 1 extra card next turn.",
   "GF_ECHO_POWER.title": "Same Here",
-  "GF_ECHO_POWER.description": "Each turn, if the first card your partner plays after your opening card matches its type, you both gain Block.",
-  "GF_ECHO_POWER.smartDescription": "Each turn, if the first card {ApplierName} plays after {OwnerName}'s opening card matches its type, both gain {Amount} Block.",
+  "GF_ECHO_POWER.description": "Each turn, if your first card and your partner's first card are the same type, you both gain Block.",
+  "GF_ECHO_POWER.smartDescription": "Each turn, if your first card and [gold]{ApplierName}[/gold]'s first card are the same type, you both gain [blue]{Amount}[/blue] Block.",
   "GF_APPLAUSE_POWER.title": "Big Spender",
   "GF_APPLAUSE_POWER.description": "Triggers on an ally actually spending 2 or more Energy on one card, once per turn."
 }

@@ -7,7 +7,7 @@ using MegaCrit.Sts2.Core.Models.Powers;
 namespace GoodFriend;
 
 /// <summary>只在选项界面展示的临时牌，由原版选择器同步玩家的选择。</summary>
-public abstract class ChoicePreviewCard() : TransientCard(0, CardType.Skill, TargetType.Self)
+public abstract class ChoicePreviewCard(CardType type = CardType.Skill) : TransientCard(0, type, TargetType.Self)
 {
     protected sealed override bool IsPlayable => false;
 
@@ -38,29 +38,10 @@ public sealed class GfDecline : ChoicePreviewCard { }
 /// <summary>两人同时拿药瓶时展示的结果牌，使用药瓶摔碎的插画。</summary>
 public sealed class GfShatter : ChoicePreviewCard { }
 
-public sealed class GfChoice() : ChoicePreviewCard
-{
-    private string? _caption;
-    private string? _art;
-    public override string Title => _caption ?? base.Title;
-    public override string Art => _art ?? "GF_OFFER_BOTTLE";
-
-    internal static string Text(string key) => new LocString("card_selection", "GOOD_FRIEND." + key).GetFormattedText();
-
-    internal static async Task<int> Choose(PlayerChoiceContext ctx, Player chooser, string art,
-        IReadOnlyList<string> captions)
-    {
-        var options = captions.Select(label =>
-        {
-            var card = chooser.Creature.CombatState!.CreateCard<GfChoice>(chooser);
-            card._caption = label;
-            card._art = art;
-            return (CardModel)card;
-        }).ToList();
-        CardModel? picked = await Pick(ctx, chooser, options);
-        return picked == null ? -1 : options.IndexOf(picked);
-    }
-}
+// 三张猜牌选项使用各自的卡牌编号加载标题和插画，牌型用于判定猜测结果。
+public sealed class GfGuessAttack() : ChoicePreviewCard(CardType.Attack) { }
+public sealed class GfGuessSkill() : ChoicePreviewCard(CardType.Skill) { }
+public sealed class GfGuessPower() : ChoicePreviewCard(CardType.Power) { }
 
 public sealed class GfOfferBottle() : TeammateCard(1, CardType.Skill, CardRarity.Uncommon)
 {
@@ -154,49 +135,107 @@ public sealed class GfBorrow() : TeammateCard(0, CardType.Skill, CardRarity.Unco
     }
 }
 
+/// <summary>包裹的三种奖励按此顺序结算：能量、抽牌、格挡。</summary>
+internal enum PackageReward { Energy, Draw, Block }
+
+/// <summary>包裹正文根据本次实际分配的奖励生成，两张选项共用母牌插画。</summary>
+public abstract class RewardPackageCard : ChoicePreviewCard
+{
+    internal PackageReward[] Rewards { get; set; } = [];
+    internal int BlockAmount { get; set; } = GfSplitRewards.RewardBlock;
+    public override string Art => "GF_SPLIT_REWARDS";
+
+    protected override void AddExtraArgsToDescription(LocString description)
+    {
+        base.AddExtraArgsToDescription(description);
+        description.Add("Contents", string.Join("\n", Rewards.Select(RewardText)));
+    }
+
+    private string RewardText(PackageReward reward)
+    {
+        var line = new LocString("card_selection", "GOOD_FRIEND." + reward.ToString().ToLowerInvariant());
+        GfSplitRewards.AddRewardValues(line, BlockAmount);
+        line.Add("energyPrefix", EnergyIconHelper.GetPrefix(this));
+        return line.GetFormattedText();
+    }
+}
+
+public sealed class GfFirstPackage : RewardPackageCard { }
+public sealed class GfSecondPackage : RewardPackageCard { }
+
 public sealed class GfSplitRewards() : TeammateCard(2, CardType.Skill, CardRarity.Rare)
 {
+    // 母牌显示基础奖励；格挡在选定队友后按其敏捷确定。
+    private const int RewardEnergy = 2;
+    private const int RewardDraw = 2;
+    internal const int RewardBlock = 6;
     public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Exhaust];
+
+    internal static void AddRewardValues(LocString text, int blockAmount)
+    {
+        text.Add(nameof(RewardEnergy), RewardEnergy);
+        text.Add(nameof(RewardDraw), RewardDraw);
+        text.Add(nameof(RewardBlock), blockAmount);
+    }
+
+    protected override void AddExtraArgsToDescription(LocString description)
+    {
+        base.AddExtraArgsToDescription(description);
+        AddRewardValues(description, RewardBlock);
+    }
+
     protected override async Task PlayForTeammate(PlayerChoiceContext ctx, CardPlay play, Player friend)
     {
-        int solo = Owner.RunState.Rng.CombatCardSelection.NextInt(3);
-        int[] pair = Enumerable.Range(0, 3).Where(i => i != solo).ToArray();
-        string[] labels = [GfChoice.Text("energy"), GfChoice.Text("draw"), GfChoice.Text("block")];
-        int choice = await GfChoice.Choose(ctx, friend, Art, [labels[solo], string.Join(" + ", pair.Select(i => labels[i]))]);
-        Player single = choice == 0 ? friend : Owner;
-        Player both = choice == 0 ? Owner : friend;
-        for (int reward = 0; reward < 3; reward++)
+        var rewards = Enum.GetValues<PackageReward>();
+        var solo = rewards[Owner.RunState.Rng.CombatCardSelection.NextInt(rewards.Length)];
+        var combat = CombatState!;
+        var first = combat.CreateCard<GfFirstPackage>(friend);
+        var second = combat.CreateCard<GfSecondPackage>(friend);
+        // 在显示选项前锁定格挡，发奖时沿用该值，避免抽牌效果改变敏捷或重复加成。
+        int blockAmount = Math.Max(0, RewardBlock + friend.Creature.GetPowerAmount<DexterityPower>());
+        first.BlockAmount = second.BlockAmount = blockAmount;
+        first.Rewards = [solo];
+        second.Rewards = rewards.Where(reward => reward != solo).ToArray();
+        if (await ChoicePreviewCard.Pick(ctx, friend, [first, second]) is not RewardPackageCard chosen
+            || (chosen != first && chosen != second)) return;
+
+        // 按队友实际选中的包裹分配；其余奖励归出牌者。
+        foreach (var reward in rewards)
         {
-            var recipient = reward == solo ? single : both;
+            var recipient = chosen.Rewards.Contains(reward) ? friend : Owner;
             switch (reward)
             {
-                case 0: await PlayerCmd.GainEnergy(2, recipient); break;
-                case 1: await CardPileCmd.Draw(ctx, 2, recipient); break;
-                case 2: await Block(recipient, 6); break;
+                case PackageReward.Energy: await PlayerCmd.GainEnergy(RewardEnergy, recipient); break;
+                case PackageReward.Draw: await CardPileCmd.Draw(ctx, RewardDraw, recipient); break;
+                case PackageReward.Block: await Block(recipient, blockAmount); break;
             }
         }
-        Rules.NextDraw(both, -1);
+        Rules.NextDraw(chosen == second ? friend : Owner, -1);
     }
     protected override void OnUpgrade() => EnergyCost.UpgradeBy(-1);
 }
 
 public sealed class GfQuiz() : TeammateCard(0, CardType.Skill, CardRarity.Uncommon)
 {
+    // 猜中时仅降低第一张抽到的牌在本回合的费用。
+    private const int CorrectGuessDiscount = 2;
     public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Exhaust];
     protected override async Task PlayForTeammate(PlayerChoiceContext ctx, CardPlay play, Player friend)
     {
-        CardType[] types = [CardType.Attack, CardType.Skill, CardType.Power];
-        int guess = await GfChoice.Choose(ctx, Owner, Art,
-            [GfChoice.Text("attack"), GfChoice.Text("skill"), GfChoice.Text("power")]);
+        var combat = CombatState!;
+        CardModel? guess = await ChoicePreviewCard.Pick(ctx, Owner,
+            [combat.CreateCard<GfGuessAttack>(Owner), combat.CreateCard<GfGuessSkill>(Owner), combat.CreateCard<GfGuessPower>(Owner)]);
+
+        // 未选中选项或没抽到牌都按猜错结算。
         CardModel? drawn = friend.Creature.IsAlive ? await CardPileCmd.Draw(ctx, friend) : null;
-        if (guess >= 0 && drawn?.Type == types[guess])
+        if (drawn != null && guess?.Type == drawn.Type)
         {
-            if (!drawn.EnergyCost.CostsX) drawn.EnergyCost.AddThisTurn(-2);
+            if (!drawn.EnergyCost.CostsX) drawn.EnergyCost.AddThisTurn(-CorrectGuessDiscount);
             if (IsUpgraded) await CardPileCmd.Draw(ctx, friend);
         }
         else
         {
-            var dazed = CombatState!.CreateCard<Dazed>(Owner);
+            var dazed = combat.CreateCard<Dazed>(Owner);
             await CardPileCmd.AddGeneratedCardToCombat(dazed, PileType.Draw, Owner, CardPilePosition.Top);
         }
     }

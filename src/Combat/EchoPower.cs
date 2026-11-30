@@ -5,30 +5,41 @@ namespace GoodFriend;
 public sealed class GfEchoPower : FriendPower
 {
     internal override string Illustration => "GF_SAME_HERE";
-    // Each cast pairs its own issuer with the selected teammate.
-    public override PowerInstanceType InstanceType => PowerInstanceType.Instanced;
+    // 同一搭档身上按出牌者分开叠加；原版计数图标直接显示这一对的总格挡。
+    public override PowerInstanceType InstanceType => PowerInstanceType.InstancedPerApplier;
 
     private EchoTurn<CardType> _turn;
+    private CardPlay? _payAfter;
 
     public override Task BeforeSideTurnStart(PlayerChoiceContext ctx, CombatSide side,
         IReadOnlyList<Creature> participants, ICombatState state)
     {
-        if (side == CombatSide.Player) _turn.Begin();
+        if (side == CombatSide.Player)
+        {
+            _turn.Begin();
+            _payAfter = null;
+        }
+        return Task.CompletedTask;
+    }
+
+    public override Task BeforeCardPlayed(CardPlay play)
+    {
+        // 在牌开始打出时记首牌，避免牌的效果自动打出另一张牌时颠倒先后顺序。
+        bool issuer = play.Player.Creature == Applier;
+        if ((issuer || play.Player.Creature == Owner) && _turn.RecordFirst(issuer, play.Card.Type))
+            _payAfter = play;
         return Task.CompletedTask;
     }
 
     public override async Task AfterCardPlayed(PlayerChoiceContext ctx, CardPlay play)
     {
-        if (play.Player.Creature == Owner)
-        {
-            _turn.OpenWith(play.Card.Type);
-            return;
-        }
-        if (play.Player.Creature != Applier || !_turn.TryReply(play.Card.Type)) return;
-        if (!play.Player.Creature.IsAlive || !Owner.IsAlive) return;
+        if (_payAfter != play) return;
+        _payAfter = null;
+        if (Applier is not { IsAlive: true } issuer || !Owner.IsAlive) return;
 
-        await CreatureCmd.GainBlock(play.Player.Creature, Amount, ValueProp.Unpowered, null);
-        if (Owner.IsAlive) await CreatureCmd.GainBlock(Owner, Amount, ValueProp.Unpowered, null);
+        int block = Amount;
+        await CreatureCmd.GainBlock(issuer, block, ValueProp.Unpowered, null);
+        if (Owner.IsAlive) await CreatureCmd.GainBlock(Owner, block, ValueProp.Unpowered, null);
     }
 
     public override Task AfterDeath(PlayerChoiceContext ctx, Creature creature, CardModel? source, bool prevented, float anim)

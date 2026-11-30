@@ -25,25 +25,25 @@ internal static class HotPotRules
 
 internal struct EchoTurn<TCardType> where TCardType : struct, Enum
 {
-    private TCardType? _opening;
-    private bool _awaitingReply;
+    private TCardType? _issuerOpening;
+    private TCardType? _partnerOpening;
+    private bool _listening;
 
     internal void Begin()
     {
-        _opening = null;
-        _awaitingReply = true;
+        _issuerOpening = _partnerOpening = null;
+        _listening = true;
     }
 
-    internal void OpenWith(TCardType type)
+    /// <summary>只记双方各自的首张牌；两人的首牌都确定时，本回合只判定一次。</summary>
+    internal bool RecordFirst(bool isIssuer, TCardType type)
     {
-        if (_awaitingReply) _opening ??= type;
-    }
-
-    internal bool TryReply(TCardType type)
-    {
-        if (!_awaitingReply || _opening is not { } opening) return false;
-        _awaitingReply = false;
-        return EqualityComparer<TCardType>.Default.Equals(opening, type);
+        if (!_listening) return false;
+        if (isIssuer) _issuerOpening ??= type;
+        else _partnerOpening ??= type;
+        if (!_issuerOpening.HasValue || !_partnerOpening.HasValue) return false;
+        _listening = false;
+        return EqualityComparer<TCardType>.Default.Equals(_issuerOpening.Value, _partnerOpening.Value);
     }
 }
 

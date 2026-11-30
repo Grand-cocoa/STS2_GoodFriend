@@ -39,17 +39,18 @@ for (int roll = 0; roll < expectedRecipients.Length; roll++)
 }
 
 var echo = new EchoTurn<PlayedType>();
-echo.OpenWith(PlayedType.Attack);
-Expect(!echo.TryReply(PlayedType.Attack), "A partnership starts next turn");
+Expect(!echo.RecordFirst(true, PlayedType.Attack) && !echo.RecordFirst(false, PlayedType.Attack), "新搭档从下回合起生效");
+foreach (bool firstIsIssuer in new[] { true, false })
+{
+    echo.Begin();
+    Expect(!echo.RecordFirst(firstIsIssuer, PlayedType.Attack), "先出牌的人需要等搭档的首牌");
+    Expect(!echo.RecordFirst(firstIsIssuer, PlayedType.Skill), "第二张牌不会覆盖自己已出的首牌");
+    Expect(echo.RecordFirst(!firstIsIssuer, PlayedType.Attack), "无论谁先出，两人首牌同类型就触发");
+    Expect(!echo.RecordFirst(!firstIsIssuer, PlayedType.Attack), "同一对搭档每回合只触发一次");
+}
 echo.Begin();
-Expect(!echo.TryReply(PlayedType.Skill), "Playing before the teammate opens does not spend the reply");
-echo.OpenWith(PlayedType.Attack);
-echo.OpenWith(PlayedType.Skill);
-Expect(echo.TryReply(PlayedType.Attack), "A different attack matches the teammate's opening type");
-Expect(!echo.TryReply(PlayedType.Attack), "Each partnership pays once per turn");
-echo.Begin();
-echo.OpenWith(PlayedType.Power);
-Expect(!echo.TryReply(PlayedType.Skill) && !echo.TryReply(PlayedType.Power), "A mismatching first reply spends this turn's chance");
+echo.RecordFirst(false, PlayedType.Power);
+Expect(!echo.RecordFirst(true, PlayedType.Skill) && !echo.RecordFirst(true, PlayedType.Power), "两张首牌不同类型时本回合不再重试");
 
 var claims = new InsuranceClaims<string>();
 string[] party = ["Ironclad", "Silent", "Regent", "Defect"];
