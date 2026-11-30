@@ -1,4 +1,10 @@
 {
+  "GF_LIGHTS_OUT_POWER.title": "留人关灯",
+  "GF_LIGHTS_OUT_POWER.description": "回合结束时，若只有一名玩家还有{energyPrefix:energyIcons(1)}，全体玩家获得{SoloBlock}点格挡。若有两名玩家以上还有{energyPrefix:energyIcons(1)}，全体玩家获得{SharedBlock}点格挡。若没有玩家有{energyPrefix:energyIcons(1)}，获得{VulnerableAmount}层易伤。",
+  "GF_BORROW_ENERGY_DEBT.smartDescription": "下回合失去[blue]{Amount:abs()}[/blue]点{energyPrefix:energyIcons(1)}。",
+  "GF_CALLOUT_POWER.title": "报点",
+  "GF_CALLOUT_POWER.description": "下次受到攻击后，造成[blue]{BonusDamage}[/blue]点伤害，若该名敌人仍存活，则出牌者失去[blue]{HealthCost}[/blue]点生命。",
+  "GF_CALLOUT_POWER.smartDescription": "下次受到攻击后，造成[blue]{BonusDamage}[/blue]点伤害，若该名敌人仍存活，则[gold]{ApplierName}[/gold]失去[blue]{HealthCost}[/blue]点生命。",
   "GF_ASSIST_POWER.title": "助攻",
   "GF_ASSIST_POWER.description": "本回合由其他玩家击杀这名敌人时，出牌者和击杀者分别获得金币。每份助攻独立结算。",
   "GF_ASSIST_POWER.smartDescription": "本回合由其他玩家击杀时，你获得[blue]{AssistantGold}[/blue]金币。",

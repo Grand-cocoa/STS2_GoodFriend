@@ -1,5 +1,4 @@
 using System.Runtime.CompilerServices;
-using MegaCrit.Sts2.Core.Models.Powers;
 
 namespace GoodFriend;
 
@@ -16,14 +15,12 @@ public sealed partial class FriendCombat
     }
     public static FriendCombat For(ICombatState state) => Battles.GetValue(state, s => new FriendCombat(s));
 
-    internal record Followup(Player Owner, Creature Target, int Amount, bool Damage);
     internal sealed record Applause(Player Owner, bool Upgraded)
     {
         internal int LastRound = -1;
     }
     internal readonly HashSet<Player> PaidWorkers = [];
-    internal readonly List<Followup> Followups = [];
-    internal readonly List<(Player Owner, int Block)> Lights = [];
+    internal readonly List<(Player Owner, Creature Target)> BrokenShields = [];
     internal readonly List<(Player Owner, Player Friend, CardModel Copy, bool Upgraded)> Keyboards = [];
     internal readonly List<(Player Owner, Player Friend)> Potions = [];
     internal readonly List<Applause> ApplauseCards = [];
@@ -85,16 +82,10 @@ public sealed partial class FriendCombat
         _playing.Remove(active);
         if (active.Targets != null)
         {
-            foreach (var follow in Followups.Where(f => f.Owner != player && active.Targets.Contains(f.Target)).ToArray())
+            foreach (var shield in BrokenShields.Where(s => s.Owner != player && active.Targets.Contains(s.Target)).ToArray())
             {
-                Followups.Remove(follow);
-                if (!follow.Damage) await PlayerCmd.GainEnergy(1, player);
-                else if (follow.Target.IsAlive)
-                {
-                    await FriendCard.Hit(ctx, follow.Target, follow.Amount);
-                    if (follow.Target.IsAlive && follow.Owner.Creature.IsAlive)
-                        await FriendCard.Hit(ctx, follow.Owner.Creature, 3, true);
-                }
+                BrokenShields.Remove(shield);
+                await PlayerCmd.GainEnergy(1, player);
             }
         }
         foreach (var key in Keyboards.Where(k => k.Copy == card && k.Friend == player).ToArray())
@@ -113,6 +104,7 @@ public sealed partial class FriendCombat
             }
         }
         if (active.PotsBeforePlay != null) await PassPots(play.Player, active.PotsBeforePlay);
+        if (_calloutsAwaitingCardEnd.Remove(play, out var callouts)) await SettleCalloutCosts(ctx, callouts);
     }
 
     public async Task AfterPotionUsed(PotionModel potion, Creature? target)
@@ -154,21 +146,12 @@ public sealed partial class FriendCombat
             if (key.Copy.Pile?.Type == PileType.Hand && key.Copy.Owner == key.Friend && key.Owner.Creature.IsAlive)
                 await Shield(key.Owner, 4);
         Keyboards.Clear();
-        var living = _combat.Players.Where(p => p.Creature.IsAlive).ToArray();
-        var savers = living.Where(p => FinalEnergy.GetValueOrDefault(p, p.PlayerCombatState?.Energy ?? 0) > 0).ToArray();
-        foreach (var effect in Lights.ToArray())
-        {
-            if (savers.Length == 0 && effect.Owner.Creature.IsAlive)
-                await PowerCmd.Apply<VulnerablePower>(ctx, effect.Owner.Creature, 1, effect.Owner.Creature, null);
-            else foreach (var p in savers.Length == 1 ? living : savers)
-                await Shield(p, savers.Length == 1 ? effect.Block : 4);
-        }
-        Lights.Clear();
+        await SettleLights(ctx);
         await ExplodePots(ctx);
         // 沿用玩家方回合末的到期时点，同时移除血条图标及其对应的赏金资格。
         var marks = _combat.Enemies.SelectMany(enemy => enemy.GetPowerInstances<GfAssistPower>()).ToArray();
         foreach (var mark in marks) await PowerCmd.Remove(mark);
-        Followups.Clear();
+        BrokenShields.Clear();
         Potions.Clear();
     }
 }

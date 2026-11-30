@@ -29,6 +29,8 @@ public sealed class GfHotPot() : FriendCard(0, CardType.Skill, CardRarity.Uncomm
 public sealed class GfDontGreed() : TeammateCard(1, CardType.Skill, CardRarity.Uncommon)
 {
     protected override IEnumerable<DynamicVar> CanonicalVars => [new BlockVar(8, ValueProp.Move)];
+    // 悬停时直接展示队友会拿到的普通或升级攻击牌。
+    protected override IEnumerable<IHoverTip> ExtraHoverTips => [HoverTipFactory.FromCard<GfOneTap>(IsUpgraded)];
     protected override async Task PlayForTeammate(PlayerChoiceContext ctx, CardPlay play, Player player)
     {
         await CreatureCmd.GainBlock(player.Creature, DynamicVars.Block, play);
@@ -43,12 +45,18 @@ public sealed class GfDontGreed() : TeammateCard(1, CardType.Skill, CardRarity.U
 
 public sealed class GfLightsOut() : FriendCard(1, CardType.Skill, CardRarity.Uncommon, TargetType.Self)
 {
+    // 单人和多人留费的基础格挡分别计算，只有前者随卡牌升级。
+    internal const int SoloBlock = 8;
+    internal const int GroupBlock = 4;
+    internal const int VulnerableAmount = 1;
+    internal const string SharedBlock = "SharedBlock";
     public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Exhaust];
-    protected override Task OnPlay(PlayerChoiceContext ctx, CardPlay play)
-    {
-        Rules.Lights.Add((Owner, Level(8, 10)));
-        return Task.CompletedTask;
-    }
+    public override bool GainsBlock => true;
+    protected override IEnumerable<DynamicVar> CanonicalVars =>
+        [new BlockVar(SoloBlock, ValueProp.Move), new BlockVar(SharedBlock, GroupBlock, ValueProp.Move),
+            new IntVar(nameof(VulnerableAmount), VulnerableAmount)];
+    protected override Task OnPlay(PlayerChoiceContext ctx, CardPlay play) => GfLightsOutPower.Apply(ctx, play);
+    protected override void OnUpgrade() => DynamicVars.Block.UpgradeValueBy(2);
 }
 
 public sealed class GfSameHere() : TeammateCard(1, CardType.Power, CardRarity.Uncommon)

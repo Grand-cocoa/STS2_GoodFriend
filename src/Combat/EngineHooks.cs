@@ -1,3 +1,5 @@
+using MegaCrit.Sts2.Core.Commands.Builders;
+
 namespace GoodFriend;
 
 // The game creates canonical AbstractModels only once. Mutable listeners delegate to state owned by this battle.
@@ -16,6 +18,8 @@ public sealed class GfCombatHooks : AbstractModel
 
     public override Task BeforeCardPlayed(CardPlay play) => _rules.BeforeCardPlayed(play);
     public override Task AfterCardPlayed(PlayerChoiceContext ctx, CardPlay play) => _rules.AfterCardPlayed(ctx, play);
+    public override Task BeforeAttack(AttackCommand command) => _rules.BeforeAttack(command);
+    public override Task AfterAttack(PlayerChoiceContext ctx, AttackCommand command) => _rules.AfterAttack(ctx, command);
     public override Task AfterDamageGiven(PlayerChoiceContext ctx, Creature? dealer, DamageResult result,
         ValueProp props, Creature target, CardModel? source)
     {

@@ -1,4 +1,10 @@
 {
+  "GF_LIGHTS_OUT_POWER.title": "Lights Out",
+  "GF_LIGHTS_OUT_POWER.description": "At turn end, if exactly one player has {energyPrefix:energyIcons(1)} left, all players gain {SoloBlock} Block. If two or more have {energyPrefix:energyIcons(1)} left, all players gain {SharedBlock} Block. If no one has {energyPrefix:energyIcons(1)} left, gain {VulnerableAmount} Vulnerable.",
+  "GF_BORROW_ENERGY_DEBT.smartDescription": "Lose [blue]{Amount:abs()}[/blue] Energy next turn.",
+  "GF_CALLOUT_POWER.title": "Callout",
+  "GF_CALLOUT_POWER.description": "After the next attack hits this enemy, deal [blue]{BonusDamage}[/blue] damage to it. If it survives, the player who marked it loses [blue]{HealthCost}[/blue] HP.",
+  "GF_CALLOUT_POWER.smartDescription": "After the next attack hits this enemy, deal [blue]{BonusDamage}[/blue] damage to it. If it survives, [gold]{ApplierName}[/gold] loses [blue]{HealthCost}[/blue] HP.",
   "GF_ASSIST_POWER.title": "Assist",
   "GF_ASSIST_POWER.description": "If another player kills this enemy this turn, the player who marked it and the killer each gain Gold. Each mark pays separately.",
   "GF_ASSIST_POWER.smartDescription": "If another player kills this enemy this turn, you gain [blue]{AssistantGold}[/blue] Gold.",
