@@ -2,49 +2,46 @@ namespace GoodFriend;
 
 public sealed partial class FriendCombat
 {
-    internal sealed class Pot(Player holder, bool upgraded, CardPlay opening) : HotPot<Player>(holder, upgraded)
-    {
-        internal readonly CardPlay Opening = opening;
-    }
-    internal readonly List<Pot> Pots = [];
     private readonly ScrapClaims<Player, CardModel> _scrap = new();
     private readonly HashSet<CardModel> _temporaryEthereal = [];
 
-    internal async Task StartPot(PlayerChoiceContext ctx, GfHotPot card, CardPlay opening)
-    {
-        Pots.Add(new(card.Owner, card.IsUpgraded, opening));
-        await RefreshPot(ctx, card.Owner);
-    }
-    private async Task RefreshPot(PlayerChoiceContext ctx, Player holder)
-    {
-        int total = Pots.Where(p => p.Holder == holder).Sum(p => p.HolderDamage);
-        var marker = holder.Creature.GetPower<GfPotPower>();
-        if (total == 0) { if (marker != null) await PowerCmd.Remove(marker); }
-        else if (marker != null) marker.SetAmount(total);
-        else await PowerCmd.Apply<GfPotPower>(ctx, holder.Creature, total, holder.Creature, null);
-    }
+    /// <summary>直接读取原版全部五个战斗牌堆，包括弃牌堆和消耗堆。</summary>
+    private static IEnumerable<GfPot> OwnedPots(Player player) =>
+        player.PlayerCombatState?.AllCards.OfType<GfPot>() ?? Enumerable.Empty<GfPot>();
 
-    private async Task PassPots(PlayerChoiceContext ctx, CardPlay play)
+    private async Task PassPots(Player holder, GfPot[] pots)
     {
-        Player holder = play.Player;
-        foreach (var pot in Pots.Where(p => p.Holder == holder && p.Opening != play).ToArray())
+        foreach (var pot in pots)
         {
             if (!holder.Creature.IsAlive) return;
-            var living = _combat.Players.Where(p => p.Creature.IsAlive);
-            if (!pot.TryPass(living, p => p.NetId, holder.RunState.Rng.CombatTargets.NextInt)) return;
-            await RefreshPot(ctx, holder);
-            await RefreshPot(ctx, pot.Holder);
+            if (pot.Owner != holder || pot.Pile?.IsCombatPile != true) continue;
+            var recipient = HotPotRules.ChooseRecipient(holder, _combat.Players.Where(p => p.Creature.IsAlive),
+                p => p.NetId, holder.RunState.Rng.CombatTargets.NextInt);
+            if (recipient == null) return;
+            await GivePot(pot, holder, recipient);
         }
+    }
+
+    /// <summary>交出原牌实例。原版会处理手牌上限，只有归属真正变更后才增加伤害。</summary>
+    private static async Task GivePot(GfPot pot, Player holder, Player recipient)
+    {
+        await CardPileCmd.GiveToAnotherPlayer(pot, recipient, PileType.Hand);
+        if (pot.Owner != recipient) return;
+        pot.CountPass();
+        PotHandView.Refresh(pot, holder);
     }
 
     private async Task ExplodePots(PlayerChoiceContext ctx)
     {
-        foreach (var pot in Pots.ToArray())
+        // 先记住归属和伤害。原版永久移除命令会清空 Owner，多口锅的第一次爆炸也可能击倒持有人。
+        var pending = _combat.Players.SelectMany(OwnedPots).OrderBy(NetCombatCardDb.Instance.GetCardId)
+            .Select(pot => (Card: pot, Holder: pot.Owner.Creature, Damage: pot.DamageAtExplosion)).ToArray();
+        foreach (var (card, holder, damage) in pending)
         {
-            Pots.Remove(pot);
-            await RefreshPot(ctx, pot.Holder);
-            if (pot.Holder.Creature.IsAlive) await FriendCard.Hit(ctx, pot.Holder.Creature, pot.HolderDamage);
-            foreach (var enemy in _combat.Enemies.Where(c => c.IsAlive).ToArray()) await FriendCard.Hit(ctx, enemy, pot.EnemyDamage);
+            if (card.Pile?.IsCombatPile != true) continue;
+            await CardPileCmd.RemoveFromCombat(card);
+            if (holder.IsAlive) await FriendCard.Hit(ctx, holder, damage.Holder);
+            foreach (var enemy in _combat.Enemies.Where(c => c.IsAlive).ToArray()) await FriendCard.Hit(ctx, enemy, damage.Enemies);
         }
     }
 

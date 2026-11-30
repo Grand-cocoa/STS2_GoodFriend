@@ -10,18 +10,18 @@ void Expect(bool actual, string scenario)
 var host = new Seat(7);
 var guest = new Seat(9);
 Seat[] duo = [host, guest];
-int NoRoll(int _) => throw new InvalidOperationException("A forced pass should not consume combat RNG");
+int NoRoll(int _) => throw new InvalidOperationException("没有接手者或只有一人可接时不应消耗战斗随机数");
+Expect(HotPotRules.IsManualPlay(false, true), "手动打出一张牌触发传锅");
+Expect(!HotPotRules.IsManualPlay(false, false), "手打牌的额外重复不再传锅");
+Expect(!HotPotRules.IsManualPlay(true, true) && !HotPotRules.IsManualPlay(true, false), "自动打牌及其重复均不传锅");
+Expect(HotPotRules.ChooseRecipient(host, [host], p => p.Id, NoRoll) == null, "无人可接时原持有人和次数不变");
+Expect(HotPotRules.ChooseRecipient(host, duo, p => p.Id, NoRoll) == guest, "双人局交给唯一存活的队友");
 foreach (bool upgraded in new[] { false, true })
 {
-    var pot = new HotPot<Seat>(host, upgraded);
-    Expect(!pot.TryPass([host], p => p.Id, NoRoll), "A lone survivor keeps the pot");
-    Expect((pot.HolderDamage, pot.EnemyDamage) == (5, 4), "No transfer leaves both damage totals unchanged");
-    pot.TryPass(duo, p => p.Id, NoRoll);
-    Expect(pot.Holder == guest && (pot.HolderDamage, pot.EnemyDamage) == (upgraded ? (6, 7) : (7, 8)), "First forced pass");
-    for (int i = 1; i < 4; i++) pot.TryPass(duo, p => p.Id, NoRoll);
-    Expect(pot.Holder == host && (pot.HolderDamage, pot.EnemyDamage) == (upgraded ? (9, 16) : (13, 20)), "Four passes, including return passes");
-    for (int i = 4; i < 100; i++) pot.TryPass(duo, p => p.Id, NoRoll);
-    Expect((pot.HolderDamage, pot.EnemyDamage) == (upgraded ? (105, 304) : (205, 404)), "A long chain has no transfer limit");
+    Expect(HotPotRules.Damage(0, upgraded) == (5, 4), "普通及升级锅初始均为自伤 5、群伤 4");
+    Expect(HotPotRules.Damage(1, upgraded) == (upgraded ? (6, 7) : (7, 8)), "成功转手一次的伤害");
+    Expect(HotPotRules.Damage(4, upgraded) == (upgraded ? (9, 16) : (13, 20)), "四次转手的伤害");
+    Expect(HotPotRules.Damage(100, upgraded) == (upgraded ? (105, 304) : (205, 404)), "同回合可反复传递");
 }
 
 Seat[] partyOrder = [guest, new(1), host, new(3)];
@@ -30,15 +30,12 @@ for (int roll = 0; roll < expectedRecipients.Length; roll++)
 {
     int Pick(int count)
     {
-        Expect(count == 3, "In a party of four, only three players can receive the pot");
+        Expect(count == 3, "四人局每次有三名其他玩家可接锅");
         return roll;
     }
-    var firstClient = new HotPot<Seat>(host, false);
-    var secondClient = new HotPot<Seat>(host, false);
-    firstClient.TryPass(partyOrder, p => p.Id, Pick);
-    secondClient.TryPass(partyOrder.Reverse(), p => p.Id, Pick);
-    Expect(firstClient.Holder == expectedRecipients[roll] && firstClient.Holder == secondClient.Holder,
-        "Both clients resolve each roll to the same teammate");
+    var firstClient = HotPotRules.ChooseRecipient(host, partyOrder, p => p.Id, Pick);
+    var secondClient = HotPotRules.ChooseRecipient(host, partyOrder.Reverse(), p => p.Id, Pick);
+    Expect(firstClient == expectedRecipients[roll] && firstClient == secondClient, "两端座位顺序不同也会选中同一位队友");
 }
 
 var echo = new EchoTurn<PlayedType>();

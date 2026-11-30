@@ -1,5 +1,4 @@
 using MegaCrit.Sts2.Core.Entities.Powers;
-using MegaCrit.Sts2.Core.Localization;
 
 namespace GoodFriend;
 
@@ -24,22 +23,6 @@ public sealed class GfApplausePower : FriendPower
     {
         if (oldOwner.CombatState is { } state) FriendCombat.For(state).ApplauseCards.RemoveAll(p => p.Owner == oldOwner.Player);
         return Task.CompletedTask;
-    }
-}
-public sealed class GfPotPower : FriendPower
-{
-    internal override string Illustration => "GF_HOT_POT";
-    public override LocString Description
-    {
-        get
-        {
-            var text = base.Description;
-            var pots = IsMutable && Owner?.CombatState is { } state
-                ? FriendCombat.For(state).Pots.Where(p => p.Holder == Owner.Player).ToArray() : [];
-            text.Add("Self", pots.Length == 0 ? 5 : pots.Sum(p => p.HolderDamage));
-            text.Add("Area", pots.Length == 0 ? 4 : pots.Sum(p => p.EnemyDamage));
-            return text;
-        }
     }
 }
 

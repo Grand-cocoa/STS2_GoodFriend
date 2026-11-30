@@ -46,6 +46,28 @@ internal static class KeepInsuredDeck
     }
 }
 
+[HarmonyPatch(typeof(CombatManager), nameof(CombatManager.RemoveDeadPlayerCardsFromCombat))]
+[HarmonyPatch(MethodType.Async)]
+internal static class KeepPotUntilTurnEnd
+{
+    private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> codes)
+    {
+        var remove = AccessTools.Method(typeof(CardPileCmd), nameof(CardPileCmd.RemoveFromCombat),
+            [typeof(IEnumerable<CardModel>), typeof(bool)]);
+        var removeWithoutPot = AccessTools.Method(typeof(KeepPotUntilTurnEnd), nameof(RemoveWithoutPot));
+
+        // 只筛选死亡清理已收集的牌，让《锅》留在原堆等待玩家方回合末结算。
+        foreach (var code in codes)
+        {
+            if (code.Calls(remove)) code.operand = removeWithoutPot;
+            yield return code;
+        }
+    }
+
+    private static Task RemoveWithoutPot(IEnumerable<CardModel> cards, bool skipVisuals)
+        => CardPileCmd.RemoveFromCombat(cards.Where(card => card is not GfPot), skipVisuals);
+}
+
 [HarmonyPatch(typeof(CreatureCmd), nameof(CreatureCmd.Kill), typeof(IReadOnlyCollection<Creature>), typeof(CardModel), typeof(bool))]
 [HarmonyPatch(MethodType.Async)]
 internal static class InsuranceWipeCheck

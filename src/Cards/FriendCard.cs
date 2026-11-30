@@ -41,8 +41,8 @@ public abstract class TeammateCard(int cost, CardType type, CardRarity rarity)
     protected abstract Task PlayForTeammate(PlayerChoiceContext ctx, CardPlay play, Player teammate);
 }
 
-public abstract class TransientCard(int cost, CardType type, TargetType target)
-    : FriendCard(cost, type, CardRarity.Token, target, false)
+public abstract class TransientCard(int cost, CardType type, TargetType target, CardRarity rarity = CardRarity.Token)
+    : FriendCard(cost, type, rarity, target, false)
 {
     public override bool CanBeGeneratedInCombat => false;
     public override bool CanBeGeneratedByModifiers => false;

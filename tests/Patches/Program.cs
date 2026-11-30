@@ -54,7 +54,8 @@ foreach (var patch in mod.Types)
         var attribute = target.CustomAttributes.Single(a => a.AttributeType.Name == "AsyncStateMachineAttribute");
         var state = ((TypeReference)attribute.ConstructorArguments[0].Value).Resolve();
         // The two-parameter Kill overload only delegates. The overload resolving victory retains the run state.
-        if (!state.Fields.Any(f => f.FieldType.FullName == "MegaCrit.Sts2.Core.Runs.IRunState"))
+        if (patch.Name == "InsuranceWipeCheck"
+            && !state.Fields.Any(f => f.FieldType.FullName == "MegaCrit.Sts2.Core.Runs.IRunState"))
             errors.Add($"{target.FullName} does not own the run's death resolution");
         target = state.Methods.SingleOrDefault(m => m.Name == "MoveNext");
     }
@@ -69,6 +70,19 @@ void Check(TypeDefinition patch, MethodDefinition? target)
         return;
     }
     count++;
+    if (patch.Name == "KeepPotUntilTurnEnd")
+    {
+        // 保险补丁拦截外层入口，留锅补丁只替换异步状态机中的批量清牌调用。
+        var replacement = patch.Methods.Single(m => m.Name == "RemoveWithoutPot");
+        var clearingCalls = target.Body.Instructions.Count(i => i.OpCode == OpCodes.Call
+            && i.Operand is MethodReference method
+            && method.DeclaringType.FullName == "MegaCrit.Sts2.Core.Commands.CardPileCmd"
+            && method.Name == "RemoveFromCombat"
+            && method.ReturnType.FullName == replacement.ReturnType.FullName
+            && method.Parameters.Select(p => p.ParameterType.FullName)
+                .SequenceEqual(replacement.Parameters.Select(p => p.ParameterType.FullName)));
+        if (clearingCalls != 1) errors.Add($"{target.FullName} 应有一处签名匹配的批量清牌调用，实际有 {clearingCalls} 处。");
+    }
     var sharedState = patch.Methods.FirstOrDefault(m => m.Name == "Prefix")?.Parameters
         .FirstOrDefault(p => p.Name == "__state")?.ParameterType as ByReferenceType;
     foreach (var hook in patch.Methods.Where(m => m.Name is "Prefix" or "Postfix"))

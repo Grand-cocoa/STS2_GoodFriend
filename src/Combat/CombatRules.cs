@@ -1,21 +1,25 @@
 namespace GoodFriend;
 
-internal class HotPot<TPlayer>(TPlayer holder, bool upgraded) where TPlayer : class
+/// <summary>锅的伤害只取决于这张牌的升级状态和成功转手次数。</summary>
+internal static class HotPotRules
 {
-    internal TPlayer Holder { get; private set; } = holder;
-    internal int HolderDamage { get; private set; } = 5;
-    internal int EnemyDamage { get; private set; } = 4;
+    private const int InitialHolderDamage = 5;
+    private const int InitialEnemyDamage = 4;
+    // 原版用 IsAutoPlay 区分自动出牌，用 PlayIndex 的首段区分手打和后续额外重复。
+    internal static bool IsManualPlay(bool isAutoPlay, bool firstInSeries) => !isAutoPlay && firstInSeries;
+    internal static int HolderIncrease(bool upgraded) => upgraded ? 1 : 2;
+    internal static int EnemyIncrease(bool upgraded) => upgraded ? 3 : 4;
 
-    internal bool TryPass(IEnumerable<TPlayer> livingPlayers, Func<TPlayer, ulong> playerId, Func<int, int> roll)
+    internal static (int Holder, int Enemies) Damage(int passes, bool upgraded) =>
+        (InitialHolderDamage + passes * HolderIncrease(upgraded), InitialEnemyDamage + passes * EnemyIncrease(upgraded));
+
+    /// <summary>各端按玩家网络编号排列候选，只有多人可接时才消耗战斗随机数。</summary>
+    internal static TPlayer? ChooseRecipient<TPlayer>(TPlayer holder, IEnumerable<TPlayer> livingPlayers,
+        Func<TPlayer, ulong> playerId, Func<int, int> roll) where TPlayer : class
     {
-        // Screen order may differ between peers. Network IDs give every roll the same recipient.
-        var holderId = playerId(Holder);
+        var holderId = playerId(holder);
         var candidates = livingPlayers.Where(p => playerId(p) != holderId).OrderBy(playerId).ToArray();
-        if (candidates.Length == 0) return false;
-        Holder = candidates.Length == 1 ? candidates[0] : candidates[roll(candidates.Length)];
-        HolderDamage += upgraded ? 1 : 2;
-        EnemyDamage += upgraded ? 3 : 4;
-        return true;
+        return candidates.Length > 1 ? candidates[roll(candidates.Length)] : candidates.FirstOrDefault();
     }
 }
 

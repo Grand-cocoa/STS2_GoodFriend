@@ -21,7 +21,6 @@ public sealed partial class FriendCombat
     {
         internal int LastRound = -1;
     }
-    internal readonly List<(Player Owner, Creature Target)> Assists = [];
     internal readonly HashSet<Player> PaidWorkers = [];
     internal readonly List<Followup> Followups = [];
     internal readonly List<(Player Owner, int Block)> Lights = [];
@@ -30,10 +29,9 @@ public sealed partial class FriendCombat
     internal readonly List<Applause> ApplauseCards = [];
     internal readonly Dictionary<Player, int> FinalEnergy = [];
     private readonly Dictionary<Creature, HashSet<Player>> _hits = [];
-    private readonly Dictionary<Creature, (Player Assistant, Player Killer)> _possibleKills = [];
-    private readonly List<(CardPlay Play, HashSet<Creature> Targets)> _playing = [];
+    private readonly Dictionary<Creature, (Player Killer, Player[] Assistants)> _pendingAssists = [];
+    private readonly List<(CardPlay Play, HashSet<Creature> Targets, GfPot[] PotsBeforePlay)> _playing = [];
     private readonly Dictionary<Player, int> _nextEnergy = [], _nextDraw = [], _thisDraw = [];
-    private bool _assistPaid;
 
     internal void NextEnergy(Player player, int delta) => _nextEnergy[player] = _nextEnergy.GetValueOrDefault(player) + delta;
     internal void NextDraw(Player player, int delta) => _nextDraw[player] = _nextDraw.GetValueOrDefault(player) + delta;
@@ -43,31 +41,40 @@ public sealed partial class FriendCombat
 
     public Task BeforeCardPlayed(CardPlay play)
     {
-        _playing.Add((play, []));
+        // 只抓取玩家本次亲自出牌前就有的锅，开锅本身、自动打出和额外重复不多传一次。
+        var pots = HotPotRules.IsManualPlay(play.IsAutoPlay, play.IsFirstInSeries)
+            ? OwnedPots(play.Player).OrderBy(NetCombatCardDb.Instance.GetCardId).ToArray()
+            : [];
+        _playing.Add((play, [], pots));
         return Task.CompletedTask;
     }
 
     internal void RecordHit(Creature? dealer, DamageResult result, ValueProp props, Creature target, CardModel? source)
     {
         Player? attacker = dealer?.Player ?? dealer?.PetOwner;
-        if (attacker == null || target.Side != CombatSide.Enemy) return;
-        if (source?.Type == CardType.Attack && props.HasFlag(ValueProp.Move))
+        if (attacker == null) return;
+        if (target.Side == CombatSide.Enemy && source?.Type == CardType.Attack && props.HasFlag(ValueProp.Move))
         {
             if (!_hits.TryGetValue(target, out var hitters)) _hits[target] = hitters = [];
             hitters.Add(attacker);
             _playing.LastOrDefault(item => item.Play.Card == source).Targets?.Add(target);
         }
-        if (_assistPaid || !result.WasTargetKilled) return;
-        var tag = Assists.FirstOrDefault(a => a.Target == target && a.Owner != attacker);
-        if (tag.Owner != null) _possibleKills[target] = (tag.Owner, attacker);
+        if (!result.WasTargetKilled || result.Receiver.Side != CombatSide.Enemy) return;
+        // 按实际承伤者读取可见标记；保留重复出牌者，死亡确认后逐份支付。
+        var assistants = result.Receiver.GetPowerInstances<GfAssistPower>()
+            .Select(mark => mark.Applier?.Player).OfType<Player>()
+            .Where(player => player != attacker).ToArray();
+        if (assistants.Length > 0) _pendingAssists[result.Receiver] = (attacker, assistants);
     }
 
     private async Task SettleAssist(Creature target, bool prevented)
     {
-        if (!_possibleKills.Remove(target, out var share) || prevented || _assistPaid) return;
-        _assistPaid = true;
-        await PlayerCmd.GainGold(8, share.Assistant);
-        await PlayerCmd.GainGold(2, share.Killer);
+        if (!_pendingAssists.Remove(target, out var claim) || prevented) return;
+        foreach (var assistant in claim.Assistants)
+        {
+            await PlayerCmd.GainGold(GfAssistPower.AssistantGold, assistant);
+            await PlayerCmd.GainGold(GfAssistPower.KillerGold, claim.Killer);
+        }
     }
 
     public async Task AfterCardPlayed(PlayerChoiceContext ctx, CardPlay play)
@@ -105,7 +112,7 @@ public sealed partial class FriendCombat
                 if (perk.Upgraded) await Shield(player, 4);
             }
         }
-        await PassPots(ctx, play);
+        if (active.PotsBeforePlay != null) await PassPots(play.Player, active.PotsBeforePlay);
     }
 
     public async Task AfterPotionUsed(PotionModel potion, Creature? target)
@@ -158,7 +165,9 @@ public sealed partial class FriendCombat
         }
         Lights.Clear();
         await ExplodePots(ctx);
-        Assists.Clear();
+        // 沿用玩家方回合末的到期时点，同时移除血条图标及其对应的赏金资格。
+        var marks = _combat.Enemies.SelectMany(enemy => enemy.GetPowerInstances<GfAssistPower>()).ToArray();
+        foreach (var mark in marks) await PowerCmd.Remove(mark);
         Followups.Clear();
         Potions.Clear();
     }
