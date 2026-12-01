@@ -31,13 +31,15 @@ public sealed class GfCombatHooks : AbstractModel
         ValueProp props, Creature? dealer, CardModel? source) => _rules.AfterDamageReceived(ctx, target, result, props, dealer, source);
     public override Task AfterDeath(PlayerChoiceContext ctx, Creature creature, CardModel? source, bool prevented, float anim)
         => _rules.AfterDeath(creature, prevented);
-    public override Task AfterPotionUsed(PotionModel potion, Creature? target) => _rules.AfterPotionUsed(potion, target);
+    public override Task AfterPotionUsed(PotionModel potion, Creature? target) => GfSavePotionPower.OnPotionUsed(potion.Owner);
     public override Task BeforeSideTurnStart(PlayerChoiceContext ctx, CombatSide side, IReadOnlyList<Creature> participants, ICombatState state)
         => _rules.BeforeSideTurnStart(ctx, side, participants, state);
     public override Task AfterEnergyReset(Player player) => _rules.AfterEnergyReset(player);
     public override decimal ModifyHandDraw(Player player, decimal count) => _rules.ModifyHandDraw(player, count);
     public override Task BeforeSideTurnEndVeryEarly(PlayerChoiceContext ctx, CombatSide side, IEnumerable<Creature> participants)
         => _rules.BeforeSideTurnEndVeryEarly(ctx, side, participants);
+    public override bool TryModifyKeywordsInCombat(CardModel card, ISet<CardKeyword> keywords)
+        => _rules.AddScrapKeyword(card, keywords);
     public override Task AfterCardExhausted(PlayerChoiceContext ctx, CardModel card, bool causedByEthereal)
         => _rules.AfterCardExhausted(ctx, card, causedByEthereal);
     public override Task AfterSideTurnEndLate(PlayerChoiceContext ctx, CombatSide side, IEnumerable<Creature> participants)

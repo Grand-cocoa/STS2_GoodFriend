@@ -66,21 +66,81 @@ Expect(claims.Redeem("Silent") && claims.Contains("Regent"), "Pay each covered p
 Expect(claims.Redeem("Regent") && !claims.Redeem("Silent"), "A claim pays at most once");
 Expect(!claims.CoversWipe(party, _ => true), "Spent policies cannot rescue a second wipe");
 
-var scrap = new ScrapClaims<string, string>();
-scrap.Mark("Silent", ["wound-1", "wound-2", "wound-3", "wound-4", "dazed"]);
-scrap.Mark("Defect", ["wound-1", "dazed"]);
-scrap.Exhaust("wound-2", false);
-foreach (string card in new[] { "wound-1", "wound-3", "wound-4", "dazed" }) scrap.Exhaust(card, true);
-scrap.Exhaust("dazed", true);
-scrap.Exhaust("newly-drawn-wound", true);
-var payout = scrap.Settle().ToDictionary();
-Expect(payout["Silent"] == 12, "Only the four marked cards exhausted by Ethereal pay out");
-Expect(payout["Defect"] == 6, "Another collector is paid for their own snapshot");
-Expect(scrap.Settle().Length == 0, "The next turn cannot pay claims twice");
-scrap.Exhaust("wound-2", true);
-Expect(scrap.Settle().Length == 0, "Unspent marks expire at the end of that turn");
+var scrap = new ScrapClaims<string, StatusCard>();
+var drawnWound = new StatusCard("伤口");
+var exhaustManually = new StatusCard("晕眩");
+var unspentCopy = new StatusCard("晕眩");
+Expect(ScrapClaims<string, StatusCard>.BlockPerCard == 3, "每次施加每张牌提供 3 点格挡");
+Expect(!scrap.Active && !scrap.HasReward(drawnWound) && !scrap.RewardsFor(drawnWound).Any(),
+    "未施加时，战斗牌堆中的状态牌没有奖励");
+scrap.Exhaust(drawnWound, true);
+scrap.Mark("静默猎手");
+scrap.Mark("静默猎手");
+scrap.Mark("故障机器人");
+var shown = scrap.RewardsFor(drawnWound).ToDictionary();
+Expect(scrap.Active && scrap.HasReward(drawnWound) && shown.Count == 2
+    && shown["静默猎手"] == 6 && shown["故障机器人"] == 3,
+    "战斗牌堆中的状态牌有奖励，同一施加者叠加，不同施加者分别领取");
+scrap.Exhaust(exhaustManually, false);
+Expect(scrap.HasReward(exhaustManually), "主动消耗不领取奖励，稍后因虚无消耗时仍可领取");
+var generatedWound = new StatusCard("伤口");
+scrap.Exhaust(drawnWound, true);
+scrap.Exhaust(drawnWound, true);
+Expect(scrap.Active && !scrap.HasReward(drawnWound) && !scrap.RewardsFor(drawnWound).Any(),
+    "同一张实体牌的同一次施加只能领取一次，效果仍持续整个回合");
+Expect(scrap.HasLabel(drawnWound) && scrap.LabelRewardsFor(drawnWound).Sum(entry => entry.Value) == 9,
+    "因虚无移到消耗堆后仍显示回收标签与施加者格挡");
+Expect(scrap.HasReward(generatedWound) && scrap.RewardsFor(generatedWound).Sum(entry => entry.Value) == 9,
+    "施加后生成的同名副本可独立领取此前所有施加的奖励");
+scrap.Exhaust(exhaustManually, true);
+scrap.Mark("故障机器人");
+shown = scrap.RewardsFor(drawnWound).ToDictionary();
+Expect(shown.Count == 1 && shown["故障机器人"] == 3, "已经领取的牌只显示后来施加的奖励");
+scrap.Exhaust(drawnWound, true);
+scrap.Exhaust(generatedWound, true);
+StatusCard[] statusCards = [drawnWound, exhaustManually, unspentCopy, generatedWound];
+var payout = scrap.Settle(statusCards).ToDictionary();
+Expect(payout.Count == 2 && payout["静默猎手"] == 18 && payout["故障机器人"] == 15,
+    "结算按施加者汇总实际领取的格挡，包括已经领取的牌后来新增的一次施加");
+Expect(!scrap.Active && !scrap.HasReward(unspentCopy) && !scrap.RewardsFor(unspentCopy).Any(),
+    "回合结束后，尚未消耗的状态牌奖励到期");
+Expect(statusCards.All(scrap.HasLabel) && scrap.LabelRewardsFor(drawnWound).ToDictionary()["故障机器人"] == 6,
+    "回合末发放格挡后，已消耗和未消耗的状态牌均保留标签和施加者说明");
+var enemyTurnWound = new StatusCard("伤口");
+Expect(!scrap.HasLabel(enemyTurnWound) && !scrap.LabelRewardsFor(enemyTurnWound).Any(),
+    "敌方行动时新生成的同名状态牌不继承回收");
+scrap.Exhaust(unspentCopy, true);
+Expect(scrap.Settle(statusCards).Length == 0 && scrap.HasLabel(unspentCopy),
+    "回合末重复结算不会再次发盾或提前清除标签");
+Expect(scrap.ExpireLabels() && statusCards.All(card => !scrap.HasLabel(card)) &&
+    !scrap.LabelRewardsFor(drawnWound).Any() && !scrap.ExpireLabels(),
+    "下一玩家方回合开始时统一移除旧标签与悬停说明");
+scrap.Mark("静默猎手");
+Expect(scrap.HasReward(drawnWound), "新回合重新施加后，同一张实体牌可领取新的奖励");
+scrap.Exhaust(drawnWound, true);
+payout = scrap.Settle(statusCards).ToDictionary();
+Expect(payout.Count == 1 && payout["静默猎手"] == 3, "新回合只结算本回合领取的格挡");
+
+// 模拟两名玩家先后清理手牌，按原版顺序先移牌、再通知消耗，最后统一结算。
+var teamScrap = new ScrapClaims<string, StatusCard>();
+teamScrap.Mark("小林");
+List<StatusCard> firstHand = [new("伤口")];
+List<StatusCard> secondHand = [new("晕眩")];
+List<StatusCard> exhaustPile = [];
+foreach (var hand in new[] { firstHand, secondHand })
+{
+    var status = hand.Single();
+    hand.RemoveAt(0);
+    exhaustPile.Add(status);
+    teamScrap.Exhaust(status, true);
+}
+// 第一张牌又被其他效果移出了战斗，结算清单只剩第二张，已经记录的两份格挡仍须兑现。
+exhaustPile.RemoveAt(0);
+var teamPayout = teamScrap.Settle(exhaustPile).ToDictionary();
+Expect(teamPayout.Count == 1 && teamPayout["小林"] == 6, "两名玩家的状态牌都已离手仍结算两份回收格挡");
 
 Console.WriteLine($"{checks} battle rule checks passed.");
 
 sealed record Seat(ulong Id);
+sealed record StatusCard(string Name);
 enum PlayedType { Attack, Skill, Power }

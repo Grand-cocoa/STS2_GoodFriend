@@ -1,4 +1,7 @@
 {
+  "GF_SAVE_POTION_POWER.title": "Saving That Potion?",
+  "GF_SAVE_POTION_POWER.description": "The next time you use a potion, you and the player who gave you this effect each draw {Amount} {Amount:plural:card|cards}.",
+  "GF_SAVE_POTION_POWER.smartDescription": "The next time you use a potion, you and [gold]{ApplierName}[/gold] each draw {Amount} {Amount:plural:card|cards}.",
   "GF_ENERGY_SPARK_POWER.title": "Energy Spark",
   "GF_ENERGY_SPARK_POWER.description": "The next time another player damages this enemy this turn, that player gains {energyPrefix:energyIcons(1)}.",
   "GF_ENERGY_SPARK_POWER.smartDescription": "The next time a player other than [gold]{ApplierName}[/gold] damages this enemy this turn, that player gains {energyPrefix:energyIcons(1)}.",
@@ -21,5 +24,5 @@
   "GF_ECHO_POWER.description": "Each turn, if your first card and your partner's first card are the same type, you both gain Block.",
   "GF_ECHO_POWER.smartDescription": "Each turn, if your first card and [gold]{ApplierName}[/gold]'s first card are the same type, you both gain [blue]{Amount}[/blue] Block.",
   "GF_APPLAUSE_POWER.title": "Big Spender",
-  "GF_APPLAUSE_POWER.description": "Triggers on an ally actually spending 2 or more Energy on one card, once per turn."
+  "GF_APPLAUSE_POWER.description": "Each turn, the first time an ally spends at least {energyPrefix:energyIcons(2)} to play a card, draw 1 card.{BonusBlock:choose(0):| That ally gains {} Block.}"
 }

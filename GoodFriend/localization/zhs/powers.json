@@ -1,4 +1,7 @@
 {
+  "GF_SAVE_POTION_POWER.title": "留着过年？",
+  "GF_SAVE_POTION_POWER.description": "下次使用药水时，你和施加者各抽{Amount:choose(1):一|{}}张牌。",
+  "GF_SAVE_POTION_POWER.smartDescription": "下次使用药水时，你和[gold]{ApplierName}[/gold]各抽{Amount:choose(1):一|{}}张牌。",
   "GF_ENERGY_SPARK_POWER.title": "能量火花",
   "GF_ENERGY_SPARK_POWER.description": "除施加者外，本回合下一次受到伤害时，给予攻击者{energyPrefix:energyIcons(1)}。",
   "GF_ENERGY_SPARK_POWER.smartDescription": "除[gold]{ApplierName}[/gold]外，本回合下一次受到伤害时，给予攻击者{energyPrefix:energyIcons(1)}。",
@@ -21,5 +24,5 @@
   "GF_ECHO_POWER.description": "每回合打出的第一张牌与出牌者打出的第一张牌类型一致时，各获得格挡。",
   "GF_ECHO_POWER.smartDescription": "每回合打出的第一张牌与[gold]{ApplierName}[/gold]打出的第一张牌类型一致时，各获得[blue]{Amount}[/blue]点格挡。",
   "GF_APPLAUSE_POWER.title": "老板大气",
-  "GF_APPLAUSE_POWER.description": "队友实际花费至少 2 点能量打牌时触发，每回合一次。"
+  "GF_APPLAUSE_POWER.description": "每回合，队友第一次花费至少{energyPrefix:energyIcons(2)}打出一张牌时，抽1张牌。{BonusBlock:choose(0):|该队友获得{}点格挡。}"
 }

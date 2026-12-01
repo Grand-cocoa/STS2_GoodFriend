@@ -20,8 +20,10 @@ public sealed partial class FriendCombat
         internal int LastRound = -1;
     }
     internal readonly HashSet<Player> PaidWorkers = [];
-    internal readonly List<(Player Owner, Player Friend)> Potions = [];
     internal readonly List<Applause> ApplauseCards = [];
+    // 读取现有战斗记录，悬停和绘制角标不会创建战斗监听器。
+    internal static IEnumerable<Applause> ApplauseFor(ICombatState state, Player? owner) =>
+        Battles.TryGetValue(state, out var battle) ? battle.ApplauseCards.Where(a => a.Owner == owner) : [];
     internal readonly Dictionary<Player, int> FinalEnergy = [];
     private readonly Dictionary<Creature, HashSet<Player>> _hits = [];
     private readonly Dictionary<Creature, (Player Killer, Player[] Assistants)> _pendingAssists = [];
@@ -84,29 +86,20 @@ public sealed partial class FriendCombat
                          && a.LastRound != _combat.RoundNumber).ToArray())
             {
                 perk.LastRound = _combat.RoundNumber;
+                perk.Owner.Creature.GetPower<GfApplausePower>()?.RefreshIndicator();
                 await CardPileCmd.Draw(ctx, perk.Owner);
-                if (perk.Upgraded) await Shield(player, 4);
+                if (perk.Upgraded) await Shield(player, GfApplausePower.BonusBlock);
             }
         }
         if (active.PotsBeforePlay != null) await PassPots(play.Player, active.PotsBeforePlay);
         if (_calloutsAwaitingCardEnd.Remove(play, out var callouts)) await SettleCalloutCosts(ctx, callouts);
     }
 
-    public async Task AfterPotionUsed(PotionModel potion, Creature? target)
-    {
-        var ctx = new BlockingPlayerChoiceContext();
-        foreach (var effect in Potions.Where(p => p.Friend == potion.Owner).ToArray())
-        {
-            Potions.Remove(effect);
-            if (effect.Owner.Creature.IsAlive) await CardPileCmd.Draw(ctx, effect.Owner);
-            if (effect.Friend.Creature.IsAlive) await CardPileCmd.Draw(ctx, effect.Friend);
-        }
-    }
-
     public async Task BeforeSideTurnStart(PlayerChoiceContext ctx, CombatSide side,
         IReadOnlyList<Creature> participants, ICombatState state)
     {
         if (side != CombatSide.Player) return;
+        if (_scrap.ExpireLabels()) RefreshScrapCards();
         await ResolveInsurance(ctx);
         _hits.Clear();
         FinalEnergy.Clear();
@@ -132,6 +125,9 @@ public sealed partial class FriendCombat
         // 沿用玩家方回合末的到期时点，同时移除血条图标及其对应的赏金资格。
         var marks = _combat.Enemies.SelectMany(enemy => enemy.GetPowerInstances<GfAssistPower>()).ToArray();
         foreach (var mark in marks) await PowerCmd.Remove(mark);
-        Potions.Clear();
+        // 与原先的用药期限一致，玩家方回合末结算后收回所有未触发的提示。
+        var unused = _combat.Players.SelectMany(p => p.Creature.GetPowerInstances<GfSavePotionPower>()).ToArray();
+        foreach (var effect in unused)
+            if (effect.Owner?.Powers.Contains(effect) == true) await PowerCmd.Remove(effect);
     }
 }

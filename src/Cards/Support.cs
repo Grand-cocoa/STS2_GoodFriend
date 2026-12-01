@@ -101,11 +101,11 @@ public sealed class GfInsurance() : TeammateCard(2, CardType.Skill, CardRarity.R
 
 public sealed class GfSavePotion() : TeammateCard(1, CardType.Skill, CardRarity.Uncommon)
 {
-    protected override IEnumerable<DynamicVar> CanonicalVars => [new BlockVar(8, ValueProp.Move)];
+    protected override IEnumerable<DynamicVar> CanonicalVars => [new BlockVar(8, ValueProp.Move), new CardsVar(1)];
     protected override async Task PlayForTeammate(PlayerChoiceContext ctx, CardPlay play, Player friend)
     {
         await CreatureCmd.GainBlock(friend.Creature, DynamicVars.Block, play);
-        Rules.Potions.Add((Owner, friend));
+        await PowerCmd.Apply<GfSavePotionPower>(ctx, friend.Creature, DynamicVars.Cards.BaseValue, Owner.Creature, this);
     }
     protected override void OnUpgrade() => DynamicVars.Block.UpgradeValueBy(3);
 }
@@ -122,7 +122,8 @@ public sealed class GfBigSpender() : FriendCard(1, CardType.Power, CardRarity.Un
 public sealed class GfScrap() : FriendCard(1, CardType.Skill, CardRarity.Uncommon, TargetType.Self)
 {
     public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Exhaust];
-    protected override IEnumerable<DynamicVar> CanonicalVars => [new BlockVar(5, ValueProp.Move)];
+    protected override IEnumerable<DynamicVar> CanonicalVars =>
+        [new BlockVar(5, ValueProp.Move), new IntVar("ReclaimBlock", ScrapClaims<Player, CardModel>.BlockPerCard)];
     protected override async Task OnPlay(PlayerChoiceContext ctx, CardPlay play)
     {
         await CreatureCmd.GainBlock(Owner.Creature, DynamicVars.Block, play);
@@ -133,6 +134,10 @@ public sealed class GfScrap() : FriendCard(1, CardType.Skill, CardRarity.Uncommo
 
 public sealed class GfLogOff() : TeammateCard(0, CardType.Skill, CardRarity.Rare)
 {
+    // 与《华丽收场》一样，只在原版检查卡牌是否可打出时判断门槛，此时尚未支付 X 费。
+    private const int MinimumEnergy = 1;
+    protected override bool IsPlayable => Owner.PlayerCombatState?.Energy >= MinimumEnergy;
+    protected override IEnumerable<DynamicVar> CanonicalVars => [new IntVar(nameof(MinimumEnergy), MinimumEnergy)];
     public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Exhaust];
     protected override bool HasEnergyCostX => true;
     protected override async Task PlayForTeammate(PlayerChoiceContext ctx, CardPlay play, Player recipient)

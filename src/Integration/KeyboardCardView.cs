@@ -13,12 +13,19 @@ namespace GoodFriend;
 
 internal static class KeyboardCardView
 {
-    /// <summary>原版先完成费用、附魔和侵蚀说明，再给本回合的指定复制品追加代行文字。</summary>
+    /// <summary>原版先完成费用、附魔和侵蚀说明，再追加当前有效的代行和回收文字。</summary>
     internal static void AppendLabel(CardModel card, ref string text)
     {
-        if (KeyboardMark.Find(card) is not { } mark) return;
-        var label = $"[gold]{mark.Label.GetFormattedText()}[/gold]";
-        text = string.IsNullOrEmpty(text) ? label : text + "\n" + label;
+        if (KeyboardMark.Find(card) is { } keyboard)
+            AppendGoldLabel(keyboard.Label.GetFormattedText(), ref text);
+        if (ScrapMark.Find(card) != null)
+            AppendGoldLabel(ScrapMark.Label.GetFormattedText(), ref text);
+    }
+
+    private static void AppendGoldLabel(string label, ref string text)
+    {
+        var formatted = $"[gold]{label}[/gold]";
+        text = string.IsNullOrEmpty(text) ? formatted : text + "\n" + formatted;
     }
 
     internal static void RefreshHand(CardModel card)
@@ -35,11 +42,11 @@ internal static class KeyboardCardView
         }
         catch (Exception error)
         {
-            Log.Warn($"[GoodFriend] 刷新代行提示失败：{error}");
+            Log.Warn($"[GoodFriend] 刷新代行或回收提示失败：{error}");
         }
     }
 
-    /// <summary>仅替换两个预览界面各自的模型克隆调用，避免普通复制牌获得送牌奖励。</summary>
+    /// <summary>仅替换两个预览界面各自的模型克隆调用，让显示副本沿用实牌的代行和回收提示。</summary>
     internal static IEnumerable<CodeInstruction> LinkPreview(IEnumerable<CodeInstruction> instructions)
     {
         var clone = AccessTools.Method(typeof(AbstractModel), nameof(AbstractModel.MutableClone));
@@ -75,6 +82,8 @@ internal static class KeyboardCardHover
     {
         if (KeyboardMark.Find(__instance) is { } mark)
             __result = __result.Append(KeyboardMark.Hover(mark.Upgraded, mark.Sender));
+        if (ScrapMark.Find(__instance) is { } scrap)
+            __result = __result.Concat(scrap.HoverTips);
     }
 }
 
@@ -83,6 +92,17 @@ internal static class KeyboardInspectPreview
 {
     private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions) =>
         KeyboardCardView.LinkPreview(instructions);
+}
+
+// 实牌由战斗钩子提供虚无。仅给展示副本补回这个关键词，使详情正文和原版虚无提示同步。
+[HarmonyPatch(typeof(CardModel), nameof(CardModel.Keywords), MethodType.Getter)]
+internal static class ScrapPreviewKeywords
+{
+    private static void Postfix(CardModel __instance, ref IReadOnlySet<CardKeyword> __result)
+    {
+        if (!__result.Contains(CardKeyword.Ethereal) && ScrapMark.PreviewHasEthereal(__instance))
+            __result = new HashSet<CardKeyword>(__result) { CardKeyword.Ethereal };
+    }
 }
 
 [HarmonyPatch(typeof(NGridCardHolder), "UpdateCardModel")]

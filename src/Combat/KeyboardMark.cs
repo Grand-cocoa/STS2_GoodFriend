@@ -41,12 +41,16 @@ internal sealed class KeyboardMark
         KeyboardCardView.RefreshHand(Copy);
     }
 
-    /// <summary>只在原版详情和网格的显示副本上共享提示，战斗中新复制的攻击牌不继承代行。</summary>
+    /// <summary>原版详情和网格的显示副本沿用实牌的代行和回收提示。</summary>
     internal static AbstractModel CloneForDisplay(AbstractModel original)
     {
         var preview = original.MutableClone();
-        if (original is CardModel card && preview is CardModel display && Find(card) is { } mark)
-            Marks.Add(display, mark);
+        if (original is CardModel card && preview is CardModel display)
+        {
+            if (Find(card) is { } mark)
+                Marks.Add(display, mark);
+            ScrapMark.LinkDisplay(card, display);
+        }
         return preview;
     }
 
