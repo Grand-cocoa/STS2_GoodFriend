@@ -8,7 +8,6 @@ public sealed class GfPot() : TransientCard(-1, CardType.Status, TargetType.None
 {
     public override CardPoolModel Pool => ModelDb.CardPool<StatusCardPool>();
     public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Unplayable];
-    protected override bool IsPlayable => false;
 
     [SavedProperty]
     public int GfPotPassCount { get; private set; }

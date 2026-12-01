@@ -63,6 +63,9 @@ public sealed class GfApplausePower : FriendPower
 
 public sealed partial class FriendCombat
 {
+    // 每次保单复活额外获得的能量，等玩家的基础能量重置后发放。
+    private const int RevivalBonusEnergy = 1;
+    private readonly Dictionary<Player, int> _pendingRevivalEnergy = [];
     private readonly InsuranceClaims<Player> _pendingClaims = new();
     internal bool HasClaim(Player player) => _pendingClaims.Contains(player);
     internal bool RescuingWipe => _pendingClaims.CoversWipe(_combat.Players, p => p.Creature.IsDead);
@@ -89,17 +92,18 @@ public sealed partial class FriendCombat
 
     private async Task ResolveInsurance(PlayerChoiceContext ctx)
     {
-        // The pending claim survives removal of powers by the normal death procedure.
+        // 状态按原版死亡规则处理，待理赔记录由战斗保存到下个玩家回合。
         foreach (var p in _combat.Players)
         {
             if (_pendingClaims.Redeem(p))
             {
                 if (p.Creature.IsAlive) continue;
+                // 幻象等效果可能保住保单本身。理赔时只结清本保单一次。
+                if (p.Creature.GetPower<GfDeathPolicy>() is { } redeemedPolicy)
+                    await PowerCmd.Remove(redeemedPolicy);
                 await CreatureCmd.SetCurrentHp(p.Creature, 1);
-                foreach (var buff in p.Creature.Powers.Where(x => x.Type == PowerType.Buff).ToArray())
-                    await PowerCmd.Remove(buff);
                 p.ActivateHooks();
-                NextEnergy(p, 1);
+                _pendingRevivalEnergy[p] = _pendingRevivalEnergy.GetValueOrDefault(p) + RevivalBonusEnergy;
                 continue;
             }
             if (!p.Creature.IsAlive) continue;
@@ -108,5 +112,11 @@ public sealed partial class FriendCombat
             if (p.Creature.GetPower<GfWorkPolicy>() is { Amount: 1 } worker)
                 await PowerCmd.Remove(worker);
         }
+    }
+
+    public async Task AfterEnergyReset(Player player)
+    {
+        if (_pendingRevivalEnergy.Remove(player, out int amount))
+            await PlayerCmd.GainEnergy(amount, player);
     }
 }

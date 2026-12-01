@@ -187,7 +187,7 @@ public sealed class GfSplitRewards() : TeammateCard(2, CardType.Skill, CardRarit
     protected override async Task PlayForTeammate(PlayerChoiceContext ctx, CardPlay play, Player friend)
     {
         var rewards = Enum.GetValues<PackageReward>();
-        var solo = rewards[Owner.RunState.Rng.CombatCardSelection.NextInt(rewards.Length)];
+        var solo = Owner.RunState.Rng.CombatCardSelection.NextItem(rewards);
         var combat = CombatState!;
         var first = combat.CreateCard<GfFirstPackage>(friend);
         var second = combat.CreateCard<GfSecondPackage>(friend);
@@ -207,7 +207,10 @@ public sealed class GfSplitRewards() : TeammateCard(2, CardType.Skill, CardRarit
             {
                 case PackageReward.Energy: await PlayerCmd.GainEnergy(RewardEnergy, recipient); break;
                 case PackageReward.Draw: await CardPileCmd.Draw(ctx, RewardDraw, recipient); break;
-                case PackageReward.Block: await Block(recipient, blockAmount); break;
+                case PackageReward.Block:
+                    // 按包裹展示时锁定的格挡发放，避免重复计算敏捷。
+                    await CreatureCmd.GainBlock(recipient.Creature, blockAmount, ValueProp.Unpowered, null);
+                    break;
             }
         }
         Rules.NextDraw(chosen == second ? friend : Owner, -1);

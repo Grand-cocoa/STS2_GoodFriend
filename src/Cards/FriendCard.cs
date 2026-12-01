@@ -16,8 +16,6 @@ public abstract class FriendCard(int cost, CardType type, CardRarity rarity, Tar
     protected Task<AttackCommand> Strike(PlayerChoiceContext ctx, CardPlay play, Creature target, decimal damage)
         => DamageCmd.Attack(damage).FromCard(this, play).Targeting(target)
             .WithHitFx("vfx/vfx_attack_slash").Execute(ctx);
-    protected static Task Block(Player player, int amount, CardPlay? play = null)
-        => CreatureCmd.GainBlock(player.Creature, amount, play == null ? ValueProp.Unpowered : ValueProp.Move, play);
     internal static Task Hit(PlayerChoiceContext ctx, Creature target, int amount, bool bypassBlock = false)
         => CreatureCmd.Damage(ctx, target, amount, ValueProp.Unpowered | (bypassBlock ? ValueProp.Unblockable : 0),
             null, null, null);
@@ -35,6 +33,7 @@ public abstract class TeammateCard(int cost, CardType type, CardRarity rarity)
 
     protected virtual bool CanTargetTeammate(Player teammate) => true;
 
+    // 结算前重新确认目标，兼顾自动出牌和选定后已经倒下的队友。
     protected sealed override Task OnPlay(PlayerChoiceContext ctx, CardPlay play) =>
         GetTeammate(play.Target) is { } teammate ? PlayForTeammate(ctx, play, teammate) : Task.CompletedTask;
 

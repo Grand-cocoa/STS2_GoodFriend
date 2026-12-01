@@ -33,6 +33,8 @@ public static class ModEntry
         }
         ModHelper.SubscribeForCombatStateHooks(Id, state =>
             state.Players.Count > 1 ? [FriendCombat.For(state).Listener] : []);
+        CombatManager.Instance.PlayerEndedTurn += FriendCombat.RecordEndTurnEnergy;
+        CombatManager.Instance.PlayerUnendedTurn += FriendCombat.ForgetEndTurnEnergy;
         CombatManager.Instance.CombatSetUp += BottleShatterSync.OnCombatSetUp;
         CombatManager.Instance.CombatEnded += BottleShatterSync.OnCombatEnded;
         Log.Info($"[GoodFriend] {assembly.GetName().Version!.ToString(3)} initialized");

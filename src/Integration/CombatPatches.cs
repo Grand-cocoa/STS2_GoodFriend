@@ -38,31 +38,12 @@ internal static class KeyboardBeforeHandCleanup
 }
 
 [HarmonyPatch(typeof(CardModel), nameof(CardModel.IsValidTarget))]
-internal static class TeammateTarget
+internal static class BorrowTarget
 {
     private static void Postfix(CardModel __instance, Creature? target, ref bool __result)
     {
-        if (__result && __instance is TeammateCard card) __result = card.GetTeammate(target) != null;
-    }
-}
-
-[HarmonyPatch(typeof(CombatManager), nameof(CombatManager.SetReadyToEndTurn))]
-internal static class EndEnergySnapshot
-{
-    private static void Prefix(CombatManager __instance, Player player)
-    {
-        if (player.Creature.CombatState is { } state && state.Players.Count > 1 && !__instance.IsPlayerReadyToEndTurn(player))
-            FriendCombat.For(state).FinalEnergy[player] = player.PlayerCombatState?.Energy ?? 0;
-    }
-}
-
-[HarmonyPatch(typeof(CombatManager), nameof(CombatManager.TryUndoReadyToEndTurn))]
-internal static class CancelEndEnergySnapshot
-{
-    private static void Postfix(CombatManager __instance, Player player)
-    {
-        if (!__instance.IsPlayerReadyToEndTurn(player) && player.Creature.CombatState is { } state && state.Players.Count > 1)
-            FriendCombat.For(state).FinalEnergy.Remove(player);
+        // 普通队友牌沿用原版 AnyAlly。借款在确认出牌前还要检查目标能否出借能量。
+        if (__result && __instance is GfBorrow borrow) __result = borrow.GetTeammate(target) != null;
     }
 }
 
@@ -154,7 +135,7 @@ internal static class SkipMovesOnCoveredWipe
 internal static class FriendPowerIcons
 {
     private static IEnumerable<MethodBase> TargetMethods()
-        => new[] { nameof(PowerModel.IconPath), nameof(PowerModel.PackedIconPath), nameof(PowerModel.ResolvedBigIconPath) }
+        => new[] { nameof(PowerModel.PackedIconPath), nameof(PowerModel.ResolvedBigIconPath) }
             .Select(n => AccessTools.PropertyGetter(typeof(PowerModel), n));
 
     private static bool Prefix(PowerModel __instance, ref string __result)

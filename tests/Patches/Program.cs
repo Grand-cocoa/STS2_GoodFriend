@@ -13,6 +13,9 @@ var reader = new ReaderParameters { AssemblyResolver = resolver };
 using var game = ModuleDefinition.ReadModule(args[1], reader);
 using var mod = ModuleDefinition.ReadModule(args[0], reader);
 var errors = new List<string>();
+// 普通选队友沿用原版，只保留借款牌的额外目标限制，避免通用补丁再次覆盖判定结果。
+const string BorrowTargetPatch = "GoodFriend.BorrowTarget";
+var targetValidationPatches = new List<string>();
 int count = 0;
 
 foreach (var patch in mod.Types)
@@ -25,7 +28,7 @@ foreach (var patch in mod.Types)
     var signature = arguments.FirstOrDefault(a => a.Type.FullName == "System.Type[]").Value as CustomAttributeArgument[];
     if (owner == null || targetName == null)
     {
-        // This patch enumerates three property getters from their names in TargetMethods.
+        // 图标路径只修补两个独立入口，IconPath 已由原版委托给 PackedIconPath。
         if (patch.Name != "FriendPowerIcons")
         {
             errors.Add($"Missing or unverified target in {patch.Name}");
@@ -33,7 +36,9 @@ foreach (var patch in mod.Types)
         }
         var getterNames = patch.Methods.Single(m => m.Name == "TargetMethods").Body.Instructions
             .Where(i => i.OpCode == OpCodes.Ldstr).Select(i => "get_" + i.Operand).ToArray();
-        if (getterNames.Length != 3) errors.Add("Expected three power icon getters");
+        string[] expectedGetters = ["get_PackedIconPath", "get_ResolvedBigIconPath"];
+        if (!getterNames.OrderBy(name => name, StringComparer.Ordinal).SequenceEqual(expectedGetters))
+            errors.Add("功效图标应只修补 PackedIconPath 和 ResolvedBigIconPath 两个入口。");
         var power = game.GetType("MegaCrit.Sts2.Core.Models.PowerModel");
         foreach (var name in getterNames) Check(patch, power.Methods.SingleOrDefault(m => m.Name == name));
         continue;
@@ -70,6 +75,19 @@ void Check(TypeDefinition patch, MethodDefinition? target)
         return;
     }
     count++;
+    if (target.DeclaringType.FullName == "MegaCrit.Sts2.Core.Models.CardModel" && target.Name == "IsValidTarget")
+    {
+        targetValidationPatches.Add(patch.FullName);
+        if (patch.FullName == BorrowTargetPatch)
+        {
+            // 只核对类型判断的范围，不约束编译器生成的分支、局部变量或指令顺序。
+            var typeChecks = patch.Methods.Single(m => m.Name == "Postfix").Body.Instructions
+                .Where(i => i.OpCode == OpCodes.Isinst).Select(i => ((TypeReference)i.Operand).FullName).ToArray();
+            if (!typeChecks.Contains("GoodFriend.GfBorrow")
+                || typeChecks.Any(type => type is "GoodFriend.FriendCard" or "GoodFriend.TeammateCard"))
+                errors.Add("借款目标补丁应只判断 GfBorrow，不能恢复 FriendCard 或 TeammateCard 的通用选人限制。");
+        }
+    }
     if (patch.Name == "KeyboardBeforeHandCleanup")
     {
         // 球槽被动应先于读取手牌和虚无消耗。升级游戏时检查这个玩家回合末的实际插入点。
@@ -122,6 +140,8 @@ void Check(TypeDefinition patch, MethodDefinition? target)
     }
 }
 
+if (targetValidationPatches.Count != 1 || targetValidationPatches[0] != BorrowTargetPatch)
+    errors.Add($"CardModel.IsValidTarget 应仅由 {BorrowTargetPatch} 修补，实际发现 {targetValidationPatches.Count} 个：{string.Join("、", targetValidationPatches)}。");
 foreach (var error in errors) Console.Error.WriteLine(error);
 if (count == 0 || errors.Count != 0) return 1;
 Console.WriteLine($"Verified {count} Harmony targets and their injected parameters against {game.Name} metadata.");

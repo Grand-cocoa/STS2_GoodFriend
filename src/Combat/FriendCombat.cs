@@ -24,13 +24,11 @@ public sealed partial class FriendCombat
     // 读取现有战斗记录，悬停和绘制角标不会创建战斗监听器。
     internal static IEnumerable<Applause> ApplauseFor(ICombatState state, Player? owner) =>
         Battles.TryGetValue(state, out var battle) ? battle.ApplauseCards.Where(a => a.Owner == owner) : [];
-    internal readonly Dictionary<Player, int> FinalEnergy = [];
     private readonly Dictionary<Creature, HashSet<Player>> _hits = [];
     private readonly Dictionary<Creature, (Player Killer, Player[] Assistants)> _pendingAssists = [];
     private readonly List<(CardPlay Play, GfPot[] PotsBeforePlay)> _playing = [];
-    private readonly Dictionary<Player, int> _nextEnergy = [], _nextDraw = [], _thisDraw = [];
+    private readonly Dictionary<Player, int> _nextDraw = [], _thisDraw = [];
 
-    internal void NextEnergy(Player player, int delta) => _nextEnergy[player] = _nextEnergy.GetValueOrDefault(player) + delta;
     internal void NextDraw(Player player, int delta) => _nextDraw[player] = _nextDraw.GetValueOrDefault(player) + delta;
     internal bool HitByAnother(Player player, Creature target)
         => _hits.TryGetValue(target, out var hitters) && hitters.Any(p => p != player);
@@ -102,20 +100,13 @@ public sealed partial class FriendCombat
         if (_scrap.ExpireLabels()) RefreshScrapCards();
         await ResolveInsurance(ctx);
         _hits.Clear();
-        FinalEnergy.Clear();
+        _endTurnEnergy.Clear();
         _thisDraw.Clear();
         foreach (var p in state.Players)
             if (participants.Contains(p.Creature) && _nextDraw.Remove(p, out int n)) _thisDraw[p] = n;
     }
 
     public decimal ModifyHandDraw(Player player, decimal count) => Math.Max(0, count + _thisDraw.GetValueOrDefault(player));
-
-    public async Task AfterEnergyReset(Player player)
-    {
-        if (!_nextEnergy.Remove(player, out int amount)) return;
-        if (amount > 0) await PlayerCmd.GainEnergy(amount, player);
-        if (amount < 0) await PlayerCmd.LoseEnergy(-amount, player);
-    }
 
     public async Task BeforeSideTurnEndVeryEarly(PlayerChoiceContext ctx, CombatSide side, IEnumerable<Creature> participants)
     {

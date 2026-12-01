@@ -1,5 +1,3 @@
-using HarmonyLib;
-
 namespace GoodFriend;
 
 public static class MultiplayerPool
@@ -32,26 +30,5 @@ public sealed class GfCrowd() : FriendCard(0, CardType.Skill, CardRarity.Basic, 
         if (IsUpgraded) CardCmd.Upgrade(replacement);
         CardCmd.ApplyKeyword(replacement, CardKeyword.Retain);
         await CardCmd.Transform(this, replacement);
-    }
-}
-
-[HarmonyPatch(typeof(CardModel), nameof(CardModel.IsValidTarget))]
-internal static class FriendTargetPatch
-{
-    private static void Postfix(CardModel __instance, Creature? target, ref bool __result)
-    {
-        if (__instance is not FriendCard || target == null) return;
-        if (__instance is GfInsurance)
-        {
-            __result = target.Player != null && target.IsAlive && target.CombatState == __instance.CombatState;
-            return;
-        }
-        if (__instance.TargetType == TargetType.AnyAlly)
-        {
-            bool anotherPlayer = target.Player != null && target.Player != __instance.Owner && target.CombatState == __instance.CombatState;
-            if (__instance is GfQuiz) __result = anotherPlayer;
-            else __result &= anotherPlayer;
-        }
-        if (__result && __instance is GfBorrow) __result = target.Player?.PlayerCombatState?.Energy >= 1;
     }
 }

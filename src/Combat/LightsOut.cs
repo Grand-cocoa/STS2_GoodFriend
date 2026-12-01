@@ -84,6 +84,22 @@ public sealed class GfLightsOutPower : FriendPower
 
 public sealed partial class FriendCombat
 {
+    private readonly Dictionary<Player, int> _endTurnEnergy = [];
+
+    // 原版在玩家确认结束时通知一次。即使这次结束不可撤销，也要记下当时剩余的能量。
+    internal static void RecordEndTurnEnergy(Player player, bool _)
+    {
+        if (player.Creature.CombatState is { Players.Count: > 1 } state)
+            For(state)._endTurnEnergy[player] = player.PlayerCombatState?.Energy ?? 0;
+    }
+
+    // 成功撤销后作废这次记录，下次确认时重新读取能量。
+    internal static void ForgetEndTurnEnergy(Player player)
+    {
+        if (player.Creature.CombatState is { } state && Battles.TryGetValue(state, out var battle))
+            battle._endTurnEnergy.Remove(player);
+    }
+
     private async Task SettleLights(PlayerChoiceContext ctx)
     {
         var players = _combat.Players.OrderBy(p => p.NetId).ToArray();
@@ -92,7 +108,7 @@ public sealed partial class FriendCombat
 
         var living = players.Where(p => p.Creature.IsAlive).ToArray();
         // 先固定留费人数；同一回合的所有关灯状态都使用各玩家最后一次确认结束时的记录。
-        int savers = living.Count(p => FinalEnergy.GetValueOrDefault(p, p.PlayerCombatState?.Energy ?? 0) > 0);
+        int savers = living.Count(p => _endTurnEnergy.GetValueOrDefault(p, p.PlayerCombatState?.Energy ?? 0) > 0);
         foreach (var effect in effects)
             if (effect.Owner?.Powers.Contains(effect) == true) await effect.Resolve(ctx, savers, living);
     }
