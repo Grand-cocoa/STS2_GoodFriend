@@ -1,0 +1,50 @@
+name: 构建好朋友 Mod
+
+on:
+  push:
+    branches: [build]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: 检出构建分支
+        uses: actions/checkout@v6
+
+      - name: 安装 .NET 9 SDK
+        uses: actions/setup-dotnet@v5
+        env:
+          DOTNET_INSTALL_DIR: ${{ runner.temp }}/dotnet
+        with:
+          dotnet-version: '9.0.x'
+
+      - name: 运行卡牌规则测试
+        run: dotnet run --project tests/Rules.Tests.csproj -c Release
+
+      - name: 准备 Godot 资源打包工具
+        working-directory: ${{ runner.temp }}
+        env:
+          GODOT_VERSION: 4.5.1-stable
+          # Godot 官方发布的 Linux x86_64 标准版压缩包校验值。
+          GODOT_SHA256: 02ec53d1cc7dbb9cc6355393c61b9ab43d1244751a124f10248a4802830788cd
+        run: |
+          binary="Godot_v${GODOT_VERSION}_linux.x86_64"
+          curl --fail --location --retry 3 --output godot.zip \
+            "https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}/${binary}.zip"
+          echo "$GODOT_SHA256  godot.zip" | sha256sum --check
+          unzip -p godot.zip "$binary" > godot
+          chmod +x godot
+
+      - name: 编译 Mod、校验资源并生成安装包
+        run: python3 tools/package.py --godot "$RUNNER_TEMP/godot"
+
+      - name: 上传安装包
+        uses: actions/upload-artifact@v6
+        with:
+          name: GoodFriend
+          path: dist/GoodFriend-*.zip
+          if-no-files-found: error
+          compression-level: 0

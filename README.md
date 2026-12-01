@@ -51,6 +51,8 @@ Local-Coop-Test.cmd
 
 ## 从源码构建
 
+代码合并到 `build` 分支后，GitHub Actions 会运行卡牌规则测试、构建 Mod 并校验资源。直接推送到该分支也会触发构建。打开仓库的 **Actions → 构建好朋友 Mod**，在对应运行记录的 **Artifacts** 区域下载 `GoodFriend`。解压后可按需选择 Mod 安装包、含启动器的 Windows 整合包或单独的启动器包。
+
 使用 .NET 9 SDK、Python 3 和 Godot 4.5.1。将 `dotnet` 和 `godot` 放入 PATH，或通过 `--dotnet` 和 `--godot` 指定可执行文件。
 
 ```sh
