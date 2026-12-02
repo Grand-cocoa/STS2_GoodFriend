@@ -1,4 +1,5 @@
 extends SceneTree
+## 按资源清单生成模组 PCK，并将 PNG 的导入映射与实际纹理一并写入包中。
 
 var pack := PCKPacker.new()
 

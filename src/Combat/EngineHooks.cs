@@ -2,7 +2,7 @@ using MegaCrit.Sts2.Core.Commands.Builders;
 
 namespace GoodFriend;
 
-// The game creates canonical AbstractModels only once. Mutable listeners delegate to state owned by this battle.
+/// <summary>每场联机战斗从原型复制一个监听器，将引擎的出牌、伤害、死亡、用药和回合事件转给本场规则或相应状态。</summary>
 public sealed class GfCombatHooks : AbstractModel
 {
     private FriendCombat _rules = null!;

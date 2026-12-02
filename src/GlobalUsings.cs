@@ -1,3 +1,4 @@
+// 统一引入模组各处共用的游戏核心类型，包括卡牌、玩家、战斗命令和多人选择上下文。
 global using MegaCrit.Sts2.Core.CardSelection;
 global using MegaCrit.Sts2.Core.Combat;
 global using MegaCrit.Sts2.Core.Commands;

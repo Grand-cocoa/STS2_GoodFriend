@@ -8,5 +8,6 @@
   <ItemGroup>
     <Compile Remove="Patches/**/*.cs" />
     <Compile Include="../src/Combat/CombatRules.cs" Link="CombatRules.cs" />
+    <Compile Include="../src/Cards/HotPot/HotPotRules.cs" Link="HotPotRules.cs" />
   </ItemGroup>
 </Project>

@@ -82,6 +82,7 @@ public sealed class GfLightsOutPower : FriendPower
     }
 }
 
+/// <summary>为「留个人关灯」记录每名玩家确认结束回合时的剩余能量，撤销时清除记录。玩家方回合末按存活者中留有能量的人数统一结算。</summary>
 public sealed partial class FriendCombat
 {
     private readonly Dictionary<Player, int> _endTurnEnergy = [];

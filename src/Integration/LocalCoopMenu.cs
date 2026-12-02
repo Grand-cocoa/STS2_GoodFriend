@@ -7,13 +7,14 @@ using MegaCrit.Sts2.Core.Nodes.Screens.MainMenu;
 
 namespace GoodFriend;
 
+/// <summary>本地联机主菜单就绪后，关闭由未加载的 ItsLoading 模组遗留的离线启动遮罩。</summary>
 [HarmonyPatch(typeof(NMainMenu), nameof(NMainMenu._Ready))]
 internal static class LocalCoopMenu
 {
     private static void Postfix(NMainMenu __instance)
     {
         if (!CommandLineHelper.HasArg("goodfriend-local-coop")) return;
-        // The Workshop mod can leave its Godot autoload active in an offline process without its DLL.
+        // 离线进程可能仍会启动创意工坊模组的 Godot 自动加载节点，即使该模组的 DLL 未加载。
         if (ModManager.Mods.Any(m => m.state == ModLoadState.Loaded && m.manifest?.id == "ItsLoading")) return;
         var splash = __instance.GetNodeOrNull<Node>("/root/LoadingBarBoot");
         if (splash?.HasMethod("takeover") != true) return;

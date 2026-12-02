@@ -69,6 +69,7 @@ internal sealed class KeyboardMark
     }
 }
 
+/// <summary>跟踪「键盘给你」借出的攻击牌副本。接收者打出带升级代行标记的副本时，发送者抽牌。副本留在手中到回合末时，发送者获得格挡。</summary>
 public sealed partial class FriendCombat
 {
     // 列表仅供回合末逐张清除标签；奖励的等级、出牌者和接收者都从实牌的有效标签读取。

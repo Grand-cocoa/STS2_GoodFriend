@@ -1,6 +1,6 @@
 extends SceneTree
+## 在空工程里挂载生成的 PCK，逐项验证纹理尺寸与本地化 JSON，避免误读源码目录的文件。
 
-# Run from an empty project so a missing packaged resource cannot fall back to a source file.
 func _init() -> void:
 	var args := OS.get_cmdline_user_args()
 	if args.size() != 2 or not ProjectSettings.load_resource_pack(args[0]):

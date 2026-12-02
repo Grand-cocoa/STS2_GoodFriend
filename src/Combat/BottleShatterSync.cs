@@ -84,6 +84,7 @@ internal static class BottleShatterSync
         catch (Exception error) { Log.Warn($"[GoodFriend] 碎瓶动画提前结束：{error}"); }
     }
 
+    /// <summary>追踪一次碎瓶中无需再等待的玩家，并让所有等待这次结果的调用共享主机的放行结果。</summary>
     private sealed class Gate
     {
         internal ulong? Friend;

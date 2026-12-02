@@ -1,3 +1,4 @@
+// 将《下回合一定还》的能量债务接入原版功效的层数、结算和提示。
 using HarmonyLib;
 using MegaCrit.Sts2.Core.Models.Powers;
 

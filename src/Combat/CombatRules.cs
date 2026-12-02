@@ -1,28 +1,6 @@
 namespace GoodFriend;
 
-/// <summary>锅的伤害只取决于这张牌的升级状态和成功转手次数。</summary>
-internal static class HotPotRules
-{
-    private const int InitialHolderDamage = 5;
-    private const int InitialEnemyDamage = 4;
-    // 原版用 IsAutoPlay 区分自动出牌，用 PlayIndex 的首段区分手打和后续额外重复。
-    internal static bool IsManualPlay(bool isAutoPlay, bool firstInSeries) => !isAutoPlay && firstInSeries;
-    internal static int HolderIncrease(bool upgraded) => upgraded ? 1 : 2;
-    internal static int EnemyIncrease(bool upgraded) => upgraded ? 3 : 4;
-
-    internal static (int Holder, int Enemies) Damage(int passes, bool upgraded) =>
-        (InitialHolderDamage + passes * HolderIncrease(upgraded), InitialEnemyDamage + passes * EnemyIncrease(upgraded));
-
-    /// <summary>各端按玩家网络编号排列候选，只有多人可接时才消耗战斗随机数。</summary>
-    internal static TPlayer? ChooseRecipient<TPlayer>(TPlayer holder, IEnumerable<TPlayer> livingPlayers,
-        Func<TPlayer, ulong> playerId, Func<int, int> roll) where TPlayer : class
-    {
-        var holderId = playerId(holder);
-        var candidates = livingPlayers.Where(p => playerId(p) != holderId).OrderBy(playerId).ToArray();
-        return candidates.Length > 1 ? candidates[roll(candidates.Length)] : candidates.FirstOrDefault();
-    }
-}
-
+/// <summary>为「俺也一样」记录搭档双方每回合各自打出的首张牌，双方都出牌后仅比较一次牌型。</summary>
 internal struct EchoTurn<TCardType> where TCardType : struct, Enum
 {
     private TCardType? _issuerOpening;
@@ -47,7 +25,7 @@ internal struct EchoTurn<TCardType> where TCardType : struct, Enum
     }
 }
 
-// Powers are removed on death. A filed claim belongs to the battle until the next player turn.
+/// <summary>为「意外死亡」保存已确认死亡的被保人，供团灭判定和下一玩家回合理赔使用；记录独立于死亡时会移除的保单状态。</summary>
 internal sealed class InsuranceClaims<TPlayer> where TPlayer : notnull
 {
     private readonly HashSet<TPlayer> _pending = [];
@@ -57,6 +35,7 @@ internal sealed class InsuranceClaims<TPlayer> where TPlayer : notnull
     internal bool CoversWipe(IEnumerable<TPlayer> party, Func<TPlayer, bool> dead) => _pending.Count > 0 && party.All(dead);
 }
 
+/// <summary>为「收破烂喽」按状态牌实例记录各施加者应得的格挡，回合末汇总结算，并保留标签供下一玩家回合前查看。</summary>
 internal sealed class ScrapClaims<TPlayer, TCard> where TPlayer : notnull where TCard : class
 {
     // 每次施加为随后因虚无消耗的每张状态牌提供的格挡。

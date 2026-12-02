@@ -1,3 +1,4 @@
+// 在原版战斗流程中接入代行、回合末留锅、保险理赔以及功效图标。
 using System.Reflection;
 using System.Reflection.Emit;
 using HarmonyLib;
@@ -37,6 +38,7 @@ internal static class KeyboardBeforeHandCleanup
     }
 }
 
+/// <summary>在原版目标判定通过后，检查《下回合一定还》的队友目标是否有可出借的能量。</summary>
 [HarmonyPatch(typeof(CardModel), nameof(CardModel.IsValidTarget))]
 internal static class BorrowTarget
 {
@@ -47,6 +49,7 @@ internal static class BorrowTarget
     }
 }
 
+/// <summary>玩家死亡后若已有待处理的保险理赔，保留其战斗牌堆供复活后使用。</summary>
 [HarmonyPatch(typeof(CombatManager), nameof(CombatManager.RemoveDeadPlayerCardsFromCombat))]
 internal static class KeepInsuredDeck
 {
@@ -59,6 +62,7 @@ internal static class KeepInsuredDeck
     }
 }
 
+/// <summary>从死亡清理的移牌批次中排除《锅》，让它在原牌堆等待玩家方回合末结算。</summary>
 [HarmonyPatch(typeof(CombatManager), nameof(CombatManager.RemoveDeadPlayerCardsFromCombat))]
 [HarmonyPatch(MethodType.Async)]
 internal static class KeepPotUntilTurnEnd
@@ -81,11 +85,12 @@ internal static class KeepPotUntilTurnEnd
         => CardPileCmd.RemoveFromCombat(cards.Where(card => card is not GfPot), skipVisuals);
 }
 
+/// <summary>死亡指令判定团灭时检查待理赔记录，有可救援的玩家则暂缓判负。</summary>
 [HarmonyPatch(typeof(CreatureCmd), nameof(CreatureCmd.Kill), typeof(IReadOnlyCollection<Creature>), typeof(CardModel), typeof(bool))]
 [HarmonyPatch(MethodType.Async)]
 internal static class InsuranceWipeCheck
 {
-    // Only change the loss predicate in the death command. Ordinary deaths and death-prevention relics still resolve.
+    // 替换团灭判定，保留普通死亡和免死遗物的原版结算。
     private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> codes)
     {
         foreach (var code in codes)
@@ -110,6 +115,7 @@ internal static class InsuranceWipeCheck
         => state != null && state.Players.Count > 1 && CombatManager.Instance.IsInProgress && FriendCombat.For(state).RescuingWipe;
 }
 
+/// <summary>团灭后若有保险理赔可救援，暂缓将战局标记为结束。</summary>
 [HarmonyPatch(typeof(RunState), nameof(RunState.IsGameOver), MethodType.Getter)]
 internal static class PendingClaimRunResult
 {
@@ -119,18 +125,20 @@ internal static class PendingClaimRunResult
     }
 }
 
+/// <summary>保险暂缓团灭时跳过敌人的招式，让原版回合交接推进到理赔时机。</summary>
 [HarmonyPatch(typeof(MonsterModel), nameof(MonsterModel.PerformMove))]
 internal static class SkipMovesOnCoveredWipe
 {
     private static bool Prefix(MonsterModel __instance, ref Task __result)
     {
         if (!InsuranceWipeCheck.Covered(__instance.Creature.CombatState)) return true;
-        // Allow the normal synchronized turn transition to run once; do not start a second combat loop.
+        // 原有战斗流程会完成一次同步的回合交接。
         __result = Task.CompletedTask;
         return false;
     }
 }
 
+/// <summary>为 GoodFriend 功效的常规图标和大图标解析模组内的资源路径。</summary>
 [HarmonyPatch]
 internal static class FriendPowerIcons
 {

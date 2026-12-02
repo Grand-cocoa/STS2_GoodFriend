@@ -1,3 +1,4 @@
+// 将代行和回收标记接入原版卡牌正文、悬停提示和预览界面。
 using System.Reflection.Emit;
 using HarmonyLib;
 using MegaCrit.Sts2.Core.Helpers;
@@ -11,6 +12,7 @@ using MegaCrit.Sts2.Core.TestSupport;
 
 namespace GoodFriend;
 
+/// <summary>共享代行和回收的标签追加、手牌刷新及预览副本关联逻辑。</summary>
 internal static class KeyboardCardView
 {
     /// <summary>原版先完成费用、附魔和侵蚀说明，再追加当前有效的代行和回收文字。</summary>
@@ -63,18 +65,21 @@ internal static class KeyboardCardView
     }
 }
 
+/// <summary>补充卡牌在对应牌堆中的代行和回收说明。</summary>
 [HarmonyPatch(typeof(CardModel), nameof(CardModel.GetDescriptionForPile), typeof(PileType), typeof(Creature))]
 internal static class KeyboardCardDescription
 {
     private static void Postfix(CardModel __instance, ref string __result) => KeyboardCardView.AppendLabel(__instance, ref __result);
 }
 
+/// <summary>在卡牌升级预览的正文中显示当前代行和回收标签。</summary>
 [HarmonyPatch(typeof(CardModel), nameof(CardModel.GetDescriptionForUpgradePreview))]
 internal static class KeyboardUpgradeDescription
 {
     private static void Postfix(CardModel __instance, ref string __result) => KeyboardCardView.AppendLabel(__instance, ref __result);
 }
 
+/// <summary>向原版卡牌悬停提示追加当前代行和回收的规则说明。</summary>
 [HarmonyPatch(typeof(CardModel), nameof(CardModel.HoverTips), MethodType.Getter)]
 internal static class KeyboardCardHover
 {
@@ -87,6 +92,7 @@ internal static class KeyboardCardHover
     }
 }
 
+/// <summary>在卡牌详情界面中将展示副本关联到实牌的代行和回收标记。</summary>
 [HarmonyPatch(typeof(NInspectCardScreen), "UpdateCardDisplay")]
 internal static class KeyboardInspectPreview
 {
@@ -94,7 +100,7 @@ internal static class KeyboardInspectPreview
         KeyboardCardView.LinkPreview(instructions);
 }
 
-// 实牌由战斗钩子提供虚无。仅给展示副本补回这个关键词，使详情正文和原版虚无提示同步。
+/// <summary>为具有回收标记的展示副本补充虚无关键词，使详情正文和原版虚无提示同步。</summary>
 [HarmonyPatch(typeof(CardModel), nameof(CardModel.Keywords), MethodType.Getter)]
 internal static class ScrapPreviewKeywords
 {
@@ -105,6 +111,7 @@ internal static class ScrapPreviewKeywords
     }
 }
 
+/// <summary>在卡牌网格中将展示副本关联到实牌的代行和回收标记。</summary>
 [HarmonyPatch(typeof(NGridCardHolder), "UpdateCardModel")]
 internal static class KeyboardGridPreview
 {

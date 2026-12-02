@@ -3,20 +3,24 @@ using MegaCrit.Sts2.Core.Localization;
 
 namespace GoodFriend;
 
+/// <summary>模组功效的共用基类，提供默认增益类型与计数叠层方式，并由各功效指定自己的图标标识。</summary>
 public abstract class FriendPower : PowerModel
 {
     public override PowerType Type => PowerType.Buff;
     public override PowerStackType StackType => PowerStackType.Counter;
     internal abstract string Illustration { get; }
 }
+/// <summary>「意外死亡」在被保队友身上显示的保单，层数记录剩余保障回合，死亡时由战斗登记理赔。</summary>
 public sealed class GfDeathPolicy : FriendPower
 {
     internal override string Illustration => "GF_INSURANCE";
 }
+/// <summary>「工伤报销」在队友身上留下的凭证，供战斗在其受到敌方未被格挡的招式伤害并存活时查找投保人。</summary>
 public sealed class GfWorkPolicy : FriendPower
 {
     internal override string Illustration => "GF_WORK_COVER";
 }
+/// <summary>显示「老板大气」本轮是否还有可触发的抽牌奖励，并在状态移除时清理持有人的奖励记录。</summary>
 public sealed class GfApplausePower : FriendPower
 {
     // 每份升级能力给触发它的队友提供的固定格挡。
@@ -61,6 +65,7 @@ public sealed class GfApplausePower : FriendPower
     }
 }
 
+/// <summary>处理「意外死亡」的死亡登记、下回合复活与回能，以及「工伤报销」的治疗和抽牌。敌方死亡时也从此处分发助攻赏金。</summary>
 public sealed partial class FriendCombat
 {
     // 每次保单复活额外获得的能量，等玩家的基础能量重置后发放。

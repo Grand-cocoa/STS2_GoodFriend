@@ -1,3 +1,4 @@
+// 静态读取模组和游戏程序集，校验 Harmony 目标、参数绑定和关键调用的指令位置。
 using Mono.Cecil;
 using Mono.Cecil.Cil;
 
@@ -58,7 +59,7 @@ foreach (var patch in mod.Types)
     {
         var attribute = target.CustomAttributes.Single(a => a.AttributeType.Name == "AsyncStateMachineAttribute");
         var state = ((TypeReference)attribute.ConstructorArguments[0].Value).Resolve();
-        // The two-parameter Kill overload only delegates. The overload resolving victory retains the run state.
+        // 两参数的 Kill 重载只负责转发，负责胜负结算的重载会保留战局状态。
         if (patch.Name == "InsuranceWipeCheck"
             && !state.Fields.Any(f => f.FieldType.FullName == "MegaCrit.Sts2.Core.Runs.IRunState"))
             errors.Add($"{target.FullName} does not own the run's death resolution");

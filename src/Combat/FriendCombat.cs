@@ -2,7 +2,7 @@ using System.Runtime.CompilerServices;
 
 namespace GoodFriend;
 
-// One listener per combat. All clients process the same ordered engine events and choice results.
+/// <summary>按战斗保存联机牌效的状态。本文件记录队友命中、助攻与「老板大气」的触发，并在出牌及玩家回合边界结算相关牌效。</summary>
 public sealed partial class FriendCombat
 {
     private static readonly ConditionalWeakTable<ICombatState, FriendCombat> Battles = new();
@@ -15,6 +15,7 @@ public sealed partial class FriendCombat
     }
     public static FriendCombat For(ICombatState state) => Battles.GetValue(state, s => new FriendCombat(s));
 
+    /// <summary>记录一份「老板大气」的持有人、升级情况与最近触发轮次，使同一人打出的多份能力各自结算。</summary>
     internal sealed record Applause(Player Owner, bool Upgraded)
     {
         internal int LastRound = -1;

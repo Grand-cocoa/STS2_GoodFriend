@@ -2,6 +2,7 @@ using MegaCrit.Sts2.Core.Entities.Powers;
 
 namespace GoodFriend;
 
+/// <summary>「俺也一样」按施加者与搭档配对。若双方本回合的首牌同型，在后一张牌结算后为仍存活的双方提供格挡。</summary>
 public sealed class GfEchoPower : FriendPower
 {
     internal override string Illustration => "GF_SAME_HERE";

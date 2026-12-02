@@ -40,8 +40,10 @@ public sealed class GfCalloutPower : FriendPower
     }
 }
 
+/// <summary>处理「他大残，信我」的报点：攻击前记录已有标记，命中后追加伤害，再按目标最终是否存活向施加者收取代价。</summary>
 public sealed partial class FriendCombat
 {
+    /// <summary>保存攻击开始时的一份报点及其目标和施加者，以便移除标记后仍可向原施加者结算代价。</summary>
     private sealed record Callout(Creature Target, Creature Issuer, GfCalloutPower Mark);
     private readonly ConditionalWeakTable<AttackCommand, Callout[]> _calloutsBeforeAttack = new();
     private readonly Dictionary<CardPlay, List<Callout>> _calloutsAwaitingCardEnd = [];

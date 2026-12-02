@@ -1,3 +1,4 @@
+// 独立运行传锅、搭档首牌、保险和回收的战斗规则回归测试，无需启动游戏。
 using GoodFriend;
 
 int checks = 0;
@@ -141,6 +142,11 @@ Expect(teamPayout.Count == 1 && teamPayout["小林"] == 6, "两名玩家的状�
 
 Console.WriteLine($"{checks} battle rule checks passed.");
 
+/// <summary>用联机编号模拟玩家座位，供传锅测试验证不同客户端的选择顺序。</summary>
 sealed record Seat(ulong Id);
+
+/// <summary>模拟带有牌名的状态牌，供回收测试构造同名但独立的卡牌实例。</summary>
 sealed record StatusCard(string Name);
+
+/// <summary>搭档首牌测试所需的三种出牌类型。</summary>
 enum PlayedType { Attack, Skill, Power }

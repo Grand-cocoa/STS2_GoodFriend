@@ -2,6 +2,7 @@ using MegaCrit.Sts2.Core.Commands.Builders;
 
 namespace GoodFriend;
 
+/// <summary>多人卡牌的基础模型，统一牌池、卡面路径和常用战斗操作。</summary>
 public abstract class FriendCard(int cost, CardType type, CardRarity rarity, TargetType target, bool show = true)
     : CardModel(cost, type, rarity, target, show)
 {
@@ -19,30 +20,4 @@ public abstract class FriendCard(int cost, CardType type, CardRarity rarity, Tar
     internal static Task Hit(PlayerChoiceContext ctx, Creature target, int amount, bool bypassBlock = false)
         => CreatureCmd.Damage(ctx, target, amount, ValueProp.Unpowered | (bypassBlock ? ValueProp.Unblockable : 0),
             null, null, null);
-}
-
-public abstract class TeammateCard(int cost, CardType type, CardRarity rarity)
-    : FriendCard(cost, type, rarity, TargetType.AnyAlly)
-{
-    internal Player? GetTeammate(Creature? target)
-    {
-        if (target is not { IsAlive: true, Player: { } teammate, CombatState: { } battle }
-            || teammate.NetId == Owner.NetId || battle != Owner.Creature.CombatState) return null;
-        return CanTargetTeammate(teammate) ? teammate : null;
-    }
-
-    protected virtual bool CanTargetTeammate(Player teammate) => true;
-
-    // 结算前重新确认目标，兼顾自动出牌和选定后已经倒下的队友。
-    protected sealed override Task OnPlay(PlayerChoiceContext ctx, CardPlay play) =>
-        GetTeammate(play.Target) is { } teammate ? PlayForTeammate(ctx, play, teammate) : Task.CompletedTask;
-
-    protected abstract Task PlayForTeammate(PlayerChoiceContext ctx, CardPlay play, Player teammate);
-}
-
-public abstract class TransientCard(int cost, CardType type, TargetType target, CardRarity rarity = CardRarity.Token)
-    : FriendCard(cost, type, rarity, target, false)
-{
-    public override bool CanBeGeneratedInCombat => false;
-    public override bool CanBeGeneratedByModifiers => false;
 }

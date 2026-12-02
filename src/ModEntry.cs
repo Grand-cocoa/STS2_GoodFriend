@@ -4,6 +4,7 @@ using MegaCrit.Sts2.Core.Modding;
 
 namespace GoodFriend;
 
+/// <summary>模组加载入口，负责安装 Harmony 补丁、将可随机获得的联机牌加入无色卡池并订阅多人战斗钩子与事件。</summary>
 [ModInitializer(nameof(Initialize))]
 public static class ModEntry
 {
@@ -27,7 +28,7 @@ public static class ModEntry
                      .Where(t => !t.IsAbstract && t.IsSubclassOf(typeof(FriendCard)))
                      .OrderBy(t => t.FullName, StringComparer.Ordinal))
         {
-            // The starter is granted by StartingDeckPatch, outside the pool used for random offers.
+            // 初始牌由 StartingDeckPatch 发放，临时牌由各玩法生成，随机卡池只登记普通联机牌。
             if (type != typeof(GfCrowd) && !type.IsSubclassOf(typeof(TransientCard)))
                 ModHelper.AddModelToPool(typeof(ColorlessCardPool), type);
         }

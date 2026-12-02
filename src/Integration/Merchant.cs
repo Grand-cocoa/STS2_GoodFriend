@@ -1,3 +1,4 @@
+// 将联机卡池接入商店的库存生成和货架界面。
 using System.Runtime.CompilerServices;
 using Godot;
 using HarmonyLib;
@@ -7,6 +8,7 @@ using MegaCrit.Sts2.Core.Nodes.Screens.Shops;
 
 namespace GoodFriend;
 
+/// <summary>为多人战局的无色卡货架增加一个联机卡槽，并记录它可使用的已解锁卡池。</summary>
 [HarmonyPatch(typeof(MerchantInventory), "GetDefaultColorlessCardEntries", typeof(Player))]
 internal static class CoopShop
 {
@@ -26,6 +28,7 @@ internal static class CoopShop
     }
 }
 
+/// <summary>用商店随机数为额外联机卡槽选牌，尽量避开已有库存，并通过原版钩子处理结果和计算售价。</summary>
 [HarmonyPatch(typeof(MerchantCardEntry), nameof(MerchantCardEntry.Populate))]
 internal static class CoopStockPatch
 {
@@ -51,6 +54,7 @@ internal static class CoopStockPatch
     }
 }
 
+/// <summary>初始化商店界面时为联机卡牌扩展无色卡货架，给额外库存提供一个展示位置。</summary>
 [HarmonyPatch(typeof(NMerchantInventory), nameof(NMerchantInventory.Initialize))]
 internal static class CoopShelfPatch
 {
@@ -63,7 +67,7 @@ internal static class CoopShelfPatch
         var last = row.GetChild<NMerchantCard>(row.GetChildCount() - 1);
         var step = row.GetChild<NMerchantCard>(1).Position - first.Position;
         var right = last.Position;
-        // Extend the row leftwards. Relics and potions already occupy the space to the right.
+        // 向左扩展货架，右侧已有遗物和药水的位置。
         foreach (var slot in row.GetChildren().OfType<NMerchantCard>()) slot.Position -= step;
         var extra = GD.Load<PackedScene>(last.SceneFilePath).Instantiate<NMerchantCard>();
         row.AddChild(extra);

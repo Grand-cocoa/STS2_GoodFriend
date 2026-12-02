@@ -1,14 +1,6 @@
 namespace GoodFriend;
 
-public static class MultiplayerPool
-{
-    internal static IEnumerable<CardModel> Unlocked(Player player, IEnumerable<CardPoolModel> pools) =>
-        pools.SelectMany(pool => pool.GetUnlockedCards(player.UnlockState, player.RunState.CardMultiplayerConstraint))
-            .Where(card => card.MultiplayerConstraint == CardMultiplayerConstraint.MultiplayerOnly && card is not GfCrowd)
-            .DistinctBy(card => card.Id)
-            .OrderBy(card => card.Id.Entry, StringComparer.Ordinal);
-}
-
+/// <summary>好多人啊：多人新局的初始牌，抽到时变为另一张多人牌。</summary>
 public sealed class GfCrowd() : FriendCard(0, CardType.Skill, CardRarity.Basic, TargetType.Self)
 {
     public override bool CanBeGeneratedInCombat => false;
