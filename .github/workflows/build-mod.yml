@@ -3,6 +3,7 @@ name: 构建好朋友 Mod
 on:
   push:
     branches: [build]
+    tags: ["v*"]
 
 permissions:
   contents: read
@@ -39,12 +40,25 @@ jobs:
           chmod +x godot
 
       - name: 编译 Mod、校验资源并生成安装包
-        run: python3 tools/package.py --godot "$RUNNER_TEMP/godot"
+        id: package
+        run: |
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            if [[ ! "$GITHUB_REF_NAME" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+              echo "::error::Expected a release tag such as v0.1.9"
+              exit 1
+            fi
+            version="${GITHUB_REF_NAME#v}"
+          else
+            base=$(python3 -c 'import json; print(json.load(open("GoodFriend.json", encoding="utf-8"))["version"])')
+            version="$base-ci.$GITHUB_RUN_NUMBER"
+          fi
+          python3 tools/package.py --godot "$RUNNER_TEMP/godot" --version "$version" --output "$RUNNER_TEMP/goodfriend-dist"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
 
       - name: 上传安装包
         uses: actions/upload-artifact@v6
         with:
-          name: GoodFriend
-          path: dist/GoodFriend-*.zip
+          name: GoodFriend-${{ steps.package.outputs.version }}
+          path: ${{ runner.temp }}/goodfriend-dist/GoodFriend-${{ steps.package.outputs.version }}.zip
           if-no-files-found: error
           compression-level: 0

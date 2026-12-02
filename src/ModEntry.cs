@@ -1,3 +1,4 @@
+using System.Reflection;
 using HarmonyLib;
 using MegaCrit.Sts2.Core.Logging;
 using MegaCrit.Sts2.Core.Modding;
@@ -37,6 +38,8 @@ public static class ModEntry
         CombatManager.Instance.PlayerUnendedTurn += FriendCombat.ForgetEndTurnEnergy;
         CombatManager.Instance.CombatSetUp += BottleShatterSync.OnCombatSetUp;
         CombatManager.Instance.CombatEnded += BottleShatterSync.OnCombatEnded;
-        Log.Info($"[GoodFriend] {assembly.GetName().Version!.ToString(3)} initialized");
+        var version = assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()
+            ?.InformationalVersion.Split('+', 2)[0] ?? assembly.GetName().Version!.ToString(3);
+        Log.Info($"[GoodFriend] {version} initialized");
     }
 }

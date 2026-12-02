@@ -8,7 +8,7 @@
 
 ## 安装
 
-1. 游戏 v0.114.0 对应《好朋友》0.1.8。每位玩家下载同一版 `GoodFriend-0.1.8.zip`。
+1. 此分支按游戏 v0.114.0 构建。每位玩家下载同一次构建的 `GoodFriend-<版本>.zip`。
 2. 在 Steam 库中右击《杀戮尖塔 2》，选择「管理」→「浏览本地文件」。将压缩包里的整个 `GoodFriend` 文件夹解压到游戏目录下的 `mods` 文件夹里。
 3. 确认 `mods/GoodFriend/` 内有 `GoodFriend.json`、`GoodFriend.dll` 和 `GoodFriend.pck` 三个文件。启动游戏，在模组列表中启用「好朋友」，重新启动后创建多人新局。
 
@@ -18,7 +18,7 @@
 
 **从零开始双开或四开**时，按以下步骤操作。
 
-1. 退出当前房主和队友的游戏窗口。将 `GoodFriend-0.1.8-Windows.zip` 解压到 `SlayTheSpire2.exe` 所在目录。已安装《好朋友》0.1.8 的玩家只需将 `GoodFriend-0.1.8-Windows-Launchers.zip` 中的两个 `.cmd` 和一个 `.ps1` 全部解压到这里，覆盖旧脚本。
+1. 退出当前房主和队友的游戏窗口。按上节安装 Mod，再从同一提交的 [`tools/`](tools/) 把 `Local-Coop-Test.cmd`、`Local-Coop-Player.cmd` 和 `Local-Coop-Workshop.ps1` 复制到 `SlayTheSpire2.exe` 所在目录。这些脚本不包含在安装包里。
 2. 双击 `Local-Coop-Test.cmd`，按 **2** 或 **4**。启动器会一次打开所选数量的游戏窗口。各玩家独立写日志，开窗后即可在游戏里操作。
 3. 房主从「多人游戏」创建标准房间。等房主进入选角大厅后，其他窗口依次点「多人游戏」→「加入游戏」。每个窗口选角色并准备，用 Alt+Tab 切换操作。如果某个窗口首次提示启用模组，按游戏提示确认。需要单独重开某位队友时，在游戏目录运行 `Local-Coop-Player.cmd 1000`、`Local-Coop-Player.cmd 2000` 或 `Local-Coop-Player.cmd 3000`，分别对应玩家 2、3、4。
 
@@ -37,7 +37,7 @@ set "GOODFRIEND_WORKSHOP_DIR=D:\SteamLibrary\steamapps\workshop\content\2868840"
 Local-Coop-Test.cmd
 ```
 
-如果画面停在「获取创意工坊 Mod」，在资源管理器地址栏粘贴 `%LOCALAPPDATA%\GoodFriend\LocalCoopLogs`。房主日志是 `host.log`，第一位队友是 `client-1000.log`。搜索 `[GoodFriend] 0.1.8 initialized` 可确认新版已成功初始化。脚本启动的窗口会在主菜单就绪时通过《不再干等》自身的接口收起离线残留的启动画面。若首次启用《好朋友》前该画面就挡住了确认提示，可从 Steam 正常启动一次，在模组菜单暂时关闭《不再干等》，重启后再运行测试脚本。[《不再干等》的启动画面说明](https://github.com/Somiona/sts2-its-loading#readme)
+如果画面停在「获取创意工坊 Mod」，在资源管理器地址栏粘贴 `%LOCALAPPDATA%\GoodFriend\LocalCoopLogs`。房主日志是 `host.log`，第一位队友是 `client-1000.log`。搜索 `[GoodFriend] <版本> initialized`，确认各窗口加载的是同一构建。脚本启动的窗口会在主菜单就绪时通过《不再干等》自身的接口收起离线残留的启动画面。若首次启用《好朋友》前该画面就挡住了确认提示，可从 Steam 正常启动一次，在模组菜单暂时关闭《不再干等》，重启后再运行测试脚本。[《不再干等》的启动画面说明](https://github.com/Somiona/sts2-its-loading#readme)
 
 战斗中按 Esc 下方的反引号键打开控制台。输入 `card GF_HOT_POT hand` 可把《这锅谁背》放进当前玩家手中，`card GF_INSURANCE hand` 可拿到《意外死亡》，`card GF_SAME_HERE hand` 可拿到《俺也一样》。将后两张牌指向场上的队友，保单或搭档状态会出现在该队友身上。每条命令只需在想拿牌的那个窗口执行一次。[控制台指令](https://tutorials.sts2modding.com/docs/09-console-commands/)
 
@@ -51,7 +51,9 @@ Local-Coop-Test.cmd
 
 ## 从源码构建
 
-代码合并到 `build` 分支后，GitHub Actions 会运行卡牌规则测试、构建 Mod 并校验资源。直接推送到该分支也会触发构建。打开仓库的 **Actions → 构建好朋友 Mod**，在对应运行记录的 **Artifacts** 区域下载 `GoodFriend`。解压后可按需选择 Mod 安装包、含启动器的 Windows 整合包或单独的启动器包。
+推送到 `build` 分支会生成测试包，版本取 `GoodFriend.json` 中的基础版本加上当前工作流运行编号，例如 `0.1.9-ci.4`。重跑同一次运行不改变编号。推送 `v0.1.9` 这样的正式标签会改用标签里的版本号，不自动创建 GitHub Release。
+
+在 **Actions → 构建好朋友 Mod → 对应运行 → Artifacts** 下载 `GoodFriend-<版本>`，解开外层下载包，里面只有 `GoodFriend-<版本>.zip`。
 
 使用 .NET 9 SDK、Python 3 和 Godot 4.5.1。将 `dotnet` 和 `godot` 放入 PATH，或通过 `--dotnet` 和 `--godot` 指定可执行文件。
 
@@ -72,7 +74,7 @@ python tools/package.py --game-data "/path/to/game/data_sts2_windows_x86_64"
 dotnet run --project tests/Patches/PatchTargets.Tests.csproj -c Release -- bin/Release/net9.0/GoodFriend.dll "/path/to/game/data_sts2_windows_x86_64/sts2.dll"
 ```
 
-安装包和含启动脚本的 Windows 测试包都位于 `dist/`。脚本会在一个空 Godot 项目里挂载生成的 PCK，逐项加载卡面、状态图标和本地化文件。规则测试覆盖传锅、团灭保单和虚无回收。Windows 游戏内的双人、四人联机仍待实机验证。
+本地安装包默认位于 `dist/`，只包含 Mod 清单、DLL 和 PCK。脚本会在一个空 Godot 项目里挂载生成的 PCK，逐项加载卡面、状态图标和本地化文件。规则测试覆盖传锅、团灭保单和虚无回收。Windows 游戏内的双人、四人联机仍待实机验证。
 
 在 Windows PowerShell 5.1 中运行以下命令可单独验证工坊模组启动流程。测试会创建临时 Steam 库和两个测试进程，检查两个玩家看到的模组、前置文件、重复 ID 及退出后的目录清理。
 
