@@ -7,7 +7,6 @@ public sealed class GfOfferBottle() : TeammateCard(1, CardType.Skill, CardRarity
 {
     // 双方都让时，每人获得的原版「下回合能量」层数。
     private const int MutualPassStacks = 1;
-    public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Exhaust];
 
     /// <summary>各自看到以自己为视角的两张选项牌，两人选完才结算。</summary>
     private static Task<CardModel?> ChooseBottle(PlayerChoiceContext ctx, Player chooser)

@@ -7,7 +7,7 @@ public sealed class GfQuiz() : TeammateCard(0, CardType.Skill, CardRarity.Uncomm
 {
     // 猜中时仅降低第一张抽到的牌在本回合的费用。
     private const int CorrectGuessDiscount = 2;
-    public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Exhaust];
+
     protected override async Task PlayForTeammate(PlayerChoiceContext ctx, CardPlay play, Player friend)
     {
         var combat = CombatState!;

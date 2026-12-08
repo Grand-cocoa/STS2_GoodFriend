@@ -11,5 +11,6 @@
     <Compile Include="../src/Cards/Insurance/InsuranceClaims.cs" Link="InsuranceClaims.cs" />
     <Compile Include="../src/Cards/Scrap/ScrapClaims.cs" Link="ScrapClaims.cs" />
     <Compile Include="../src/Cards/HotPot/HotPotRules.cs" Link="HotPotRules.cs" />
+    <Compile Include="../src/Cards/SaveShield/ShieldDamage.cs" Link="ShieldDamage.cs" />
   </ItemGroup>
 </Project>

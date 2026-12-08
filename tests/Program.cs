@@ -8,6 +8,18 @@ void Expect(bool actual, string scenario)
     checks++;
 }
 
+// 模拟原版先扣格挡、再扣生命的同一击，覆盖不足三点的尾数、刚好破盾和无法破盾。
+foreach (var (damage, block, blockLeft, hpLost) in new[]
+{
+    (8, 0, 0, 8), (8, 1, 0, 7), (8, 3, 0, 7), (8, 4, 0, 6),
+    (8, 24, 0, 0), (8, 25, 1, 0), (12, 36, 0, 0), (12, 37, 1, 0), (0, 3, 3, 0)
+})
+{
+    decimal hit = ShieldDamage.AgainstBlock(damage, block);
+    Expect(Math.Max(0, block - hit) == blockLeft && Math.Max(0, hit - block) == hpLost,
+        $"破盾攻击 {damage} 点，目标 {block} 点格挡时，剩余格挡应为 {blockLeft}，生命损失应为 {hpLost}");
+}
+
 var host = new Seat(7);
 var guest = new Seat(9);
 Seat[] duo = [host, guest];

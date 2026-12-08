@@ -12,7 +12,7 @@
   "GF_CALLOUT_POWER.description": "下次受到攻击后，造成[blue]{BonusDamage}[/blue]点伤害，若该名敌人仍存活，则出牌者失去[blue]{HealthCost}[/blue]点生命。",
   "GF_CALLOUT_POWER.smartDescription": "下次受到攻击后，造成[blue]{BonusDamage}[/blue]点伤害，若该名敌人仍存活，则[gold]{ApplierName}[/gold]失去[blue]{HealthCost}[/blue]点生命。",
   "GF_ASSIST_POWER.title": "助攻",
-  "GF_ASSIST_POWER.description": "本回合由其他玩家击杀这名敌人时，出牌者和击杀者分别获得金币。每份助攻独立结算。",
+  "GF_ASSIST_POWER.description": "本回合由其他玩家击杀这名敌人时，出牌者和击杀者分别获得金币。",
   "GF_ASSIST_POWER.smartDescription": "本回合由其他玩家击杀时，你获得[blue]{AssistantGold}[/blue]金币。",
   "GF_ASSIST_POWER.remoteDescription": "由于[gold]{ApplierName}[/gold]，你在本回合击杀这名敌人时获得[blue]{KillerGold}[/blue]金币。",
   "GF_DEATH_POLICY.title": "意外死亡保险",

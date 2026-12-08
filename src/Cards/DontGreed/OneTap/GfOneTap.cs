@@ -3,7 +3,7 @@ namespace GoodFriend;
 /// <summary>就一下：由《别贪刀》生成，出牌时先承受自伤，再攻击敌人。</summary>
 public sealed class GfOneTap() : TransientCard(0, CardType.Attack, TargetType.AnyEnemy)
 {
-    // 两版共用这笔自伤，牌面和结算都从同一个变量取值。
+    // 牌面和出牌结算读取同一笔自伤，升级时随对敌伤害一同提高。
     private const string SelfDamage = "SelfDamage";
     public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Ethereal, CardKeyword.Exhaust];
     protected override IEnumerable<DynamicVar> CanonicalVars =>
@@ -15,5 +15,9 @@ public sealed class GfOneTap() : TransientCard(0, CardType.Attack, TargetType.An
             ValueProp.Move | ValueProp.Unpowered, this, play);
         await Strike(ctx, play, play.Target!, DynamicVars.Damage.BaseValue);
     }
-    protected override void OnUpgrade() => DynamicVars.Damage.UpgradeValueBy(2);
+    protected override void OnUpgrade()
+    {
+        DynamicVars[SelfDamage].UpgradeValueBy(2);
+        DynamicVars.Damage.UpgradeValueBy(6);
+    }
 }

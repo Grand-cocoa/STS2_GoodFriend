@@ -5,7 +5,7 @@ namespace GoodFriend;
 /// <summary>盾给我留着：击破格挡后，给存活的目标留下火花。</summary>
 public sealed class GfSaveShield() : FriendCard(1, CardType.Attack, CardRarity.Uncommon, TargetType.AnyEnemy)
 {
-    protected override IEnumerable<DynamicVar> CanonicalVars => [new DamageVar(8, ValueProp.Move)];
+    protected override IEnumerable<DynamicVar> CanonicalVars => [new DamageVar(8, ValueProp.Move), new IntVar(nameof(ShieldDamage.BlockMultiplier), ShieldDamage.BlockMultiplier)];
     protected override IEnumerable<IHoverTip> ExtraHoverTips => [HoverTipFactory.FromPower<GfEnergySparkPower>()];
     protected override async Task OnPlay(PlayerChoiceContext ctx, CardPlay play)
     {

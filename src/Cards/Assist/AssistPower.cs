@@ -6,8 +6,8 @@ namespace GoodFriend;
 public sealed class GfAssistPower : FriendPower
 {
     // 其他玩家完成击杀时，每份标记各给出牌者和击杀者这两笔赏金。
-    internal const int AssistantGold = 8;
-    internal const int KillerGold = 2;
+    internal const int AssistantGold = 10;
+    internal const int KillerGold = 5;
 
     internal override string Illustration => "GF_ASSIST";
     public override PowerType Type => PowerType.None;

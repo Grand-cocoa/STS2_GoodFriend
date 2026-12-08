@@ -10,7 +10,7 @@
   "GF_SHATTER.title": "打碎",
   "GF_SHATTER.description": "你们各受 2 点伤害，对所有敌人造成 8 点伤害。",
   "GF_ASSIST.title": "我就蹭个助攻",
-  "GF_ASSIST.description": "造成 {Damage:diff()} 点伤害，给予目标[gold]助攻[/gold]。本回合若队友击杀它，你获得 {AssistantGold} 金币，击杀者获得 {KillerGold} 金币。每份助攻独立结算。",
+  "GF_ASSIST.description": "造成 {Damage:diff()} 点伤害，给予目标[gold]助攻[/gold]。本回合若队友击杀它，你获得 {AssistantGold} 金币，击杀者获得 {KillerGold} 金币。",
   "GF_HOT_POT.title": "这锅谁背",
   "GF_HOT_POT.description": "将一张[gold]锅{IfUpgraded:show:+}[/gold]加入你的手牌。回合结束时，锅会爆炸，无论它在哪。",
   "GF_POT.title": "锅",
@@ -58,9 +58,9 @@
   "GF_INSURANCE.title": "意外死亡",
   "GF_INSURANCE.description": "选择一名队友，给予其 {IfUpgraded:show:2|1} 回合[gold]意外死亡保险[/gold]。再次投保延长期限。受保者倒下后下回合以 1 点生命复活，清除强化并额外获得 1 点能量。团灭时有保单待理赔，立即进入下回合。",
   "GF_FOCUS_FIRE.title": "说好集火呢？",
-  "GF_FOCUS_FIRE.description": "对所有敌人造成{Damage:diff()}点伤害，如果敌人被队友攻击过，则伤害增加{IfUpgraded:show:8|5}点。",
+  "GF_FOCUS_FIRE.description": "对所有敌人造成{Damage:diff()}点伤害，如果敌人被队友攻击过，则伤害增加{FocusBonus:diff()}点。",
   "GF_SAVE_SHIELD.title": "盾给我留着",
-  "GF_SAVE_SHIELD.description": "造成{Damage:diff()}点伤害。若此击打光目标原有的格挡，给予目标[gold]能量火花[/gold]。",
+  "GF_SAVE_SHIELD.description": "造成 {Damage:diff()} 点伤害。这张卡对护盾造成{BlockMultiplier}倍伤害。若击破护盾，对敌方施加“[gold]能量火花[/gold]”",
   "GF_SAVE_POTION.title": "留着过年？",
   "GF_SAVE_POTION.description": "给予一名队友 {Block:diff()} 点格挡。本回合下一次使用药水时，你们各抽 {Cards:diff()} 张牌。",
   "GF_BIG_SPENDER.title": "老板大气",
@@ -74,5 +74,5 @@
   "GF_CROWD.title": "好多人啊",
   "GF_CROWD.description": "抽到此牌时，抽 1 张牌。此牌随机变化为一张{IfUpgraded:show:已升级且}带有[gold]保留[/gold]的多人游戏牌。",
   "GF_ONE_TAP.title": "就一下",
-  "GF_ONE_TAP.description": "受到{SelfDamage}点伤害，造成{Damage:diff()}点伤害。"
+  "GF_ONE_TAP.description": "受到{SelfDamage:diff()}点伤害，造成{Damage:diff()}点伤害。"
 }

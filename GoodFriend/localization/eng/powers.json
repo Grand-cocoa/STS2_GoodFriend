@@ -12,7 +12,7 @@
   "GF_CALLOUT_POWER.description": "After the next attack hits this enemy, deal [blue]{BonusDamage}[/blue] damage to it. If it survives, the player who marked it loses [blue]{HealthCost}[/blue] HP.",
   "GF_CALLOUT_POWER.smartDescription": "After the next attack hits this enemy, deal [blue]{BonusDamage}[/blue] damage to it. If it survives, [gold]{ApplierName}[/gold] loses [blue]{HealthCost}[/blue] HP.",
   "GF_ASSIST_POWER.title": "Assist",
-  "GF_ASSIST_POWER.description": "If another player kills this enemy this turn, the player who marked it and the killer each gain Gold. Each mark pays separately.",
+  "GF_ASSIST_POWER.description": "If another player kills this enemy this turn, the player who marked it and the killer each gain Gold.",
   "GF_ASSIST_POWER.smartDescription": "If another player kills this enemy this turn, you gain [blue]{AssistantGold}[/blue] Gold.",
   "GF_ASSIST_POWER.remoteDescription": "Because of [gold]{ApplierName}[/gold], you gain [blue]{KillerGold}[/blue] Gold if you kill this enemy this turn.",
   "GF_DEATH_POLICY.title": "Death Insurance",
