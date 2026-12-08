@@ -40,10 +40,15 @@ public sealed partial class FriendCombat
         return Task.CompletedTask;
     }
 
-    public async Task AfterSideTurnEndLate(PlayerChoiceContext ctx, CombatSide side, IEnumerable<Creature> participants)
+    /// <summary>下一玩家回合开始时，收起上回合保留下来的回收标签。</summary>
+    private void ExpireScrapLabels()
     {
-        if (side != CombatSide.Player) return;
-        await FinishKeyboardTurn();
+        if (_scrap.ExpireLabels()) RefreshScrapCards();
+    }
+
+    /// <summary>虚无处理完成后，向仍存活的施加者发放本回合累计的格挡。</summary>
+    private async Task SettleScrap()
+    {
         if (!_scrap.Active) return;
         var payouts = _scrap.Settle(CombatStatusCards());
         RefreshScrapCards();

@@ -101,6 +101,9 @@ public sealed partial class FriendCombat
             battle._endTurnEnergy.Remove(player);
     }
 
+    /// <summary>新一轮玩家回合开始时，清除上一回合记录的剩余能量。</summary>
+    private void ClearEndTurnEnergy() => _endTurnEnergy.Clear();
+
     private async Task SettleLights(PlayerChoiceContext ctx)
     {
         var players = _combat.Players.OrderBy(p => p.NetId).ToArray();

@@ -2,74 +2,31 @@ using System.Runtime.CompilerServices;
 
 namespace GoodFriend;
 
-/// <summary>按战斗保存联机牌效的状态。本文件记录队友命中、助攻与「老板大气」的触发，并在出牌及玩家回合边界结算相关牌效。</summary>
+/// <summary>为每场联机战斗保存共享状态，并按引擎事件的结算顺序调用各张牌的规则。</summary>
 public sealed partial class FriendCombat
 {
     private static readonly ConditionalWeakTable<ICombatState, FriendCombat> Battles = new();
     private readonly ICombatState _combat;
+    // 报点需要判断原牌是否仍在结算；锅的快照随同一次出牌登记、取回，嵌套出牌不会串用。
+    private readonly List<(CardPlay Play, GfPot[] PotsBeforePlay)> _playing = [];
+    private readonly Dictionary<Player, int> _nextDraw = [], _thisDraw = [];
     internal GfCombatHooks Listener { get; }
+
     private FriendCombat(ICombatState state)
     {
         _combat = state;
         Listener = GfCombatHooks.Create(this);
     }
+
     public static FriendCombat For(ICombatState state) => Battles.GetValue(state, s => new FriendCombat(s));
 
-    /// <summary>记录一份「老板大气」的持有人、升级情况与最近触发轮次，使同一人打出的多份能力各自结算。</summary>
-    internal sealed record Applause(Player Owner, bool Upgraded)
-    {
-        internal int LastRound = -1;
-    }
-    internal readonly HashSet<Player> PaidWorkers = [];
-    internal readonly List<Applause> ApplauseCards = [];
-    // 读取现有战斗记录，悬停和绘制角标不会创建战斗监听器。
-    internal static IEnumerable<Applause> ApplauseFor(ICombatState state, Player? owner) =>
-        Battles.TryGetValue(state, out var battle) ? battle.ApplauseCards.Where(a => a.Owner == owner) : [];
-    private readonly Dictionary<Creature, HashSet<Player>> _hits = [];
-    private readonly Dictionary<Creature, (Player Killer, Player[] Assistants)> _pendingAssists = [];
-    private readonly List<(CardPlay Play, GfPot[] PotsBeforePlay)> _playing = [];
-    private readonly Dictionary<Player, int> _nextDraw = [], _thisDraw = [];
-
     internal void NextDraw(Player player, int delta) => _nextDraw[player] = _nextDraw.GetValueOrDefault(player) + delta;
-    internal bool HitByAnother(Player player, Creature target)
-        => _hits.TryGetValue(target, out var hitters) && hitters.Any(p => p != player);
     private static Task Shield(Player p, int n) => CreatureCmd.GainBlock(p.Creature, n, ValueProp.Unpowered, null);
 
     public Task BeforeCardPlayed(CardPlay play)
     {
-        // 只抓取玩家本次亲自出牌前就有的锅，开锅本身、自动打出和额外重复不多传一次。
-        var pots = HotPotRules.IsManualPlay(play.IsAutoPlay, play.IsFirstInSeries)
-            ? OwnedPots(play.Player).OrderBy(NetCombatCardDb.Instance.GetCardId).ToArray()
-            : [];
-        _playing.Add((play, pots));
+        _playing.Add((play, SnapshotPots(play)));
         return Task.CompletedTask;
-    }
-
-    internal void RecordHit(Creature? dealer, DamageResult result, ValueProp props, Creature target, CardModel? source)
-    {
-        Player? attacker = dealer?.Player ?? dealer?.PetOwner;
-        if (attacker == null) return;
-        if (target.Side == CombatSide.Enemy && source?.Type == CardType.Attack && props.HasFlag(ValueProp.Move))
-        {
-            if (!_hits.TryGetValue(target, out var hitters)) _hits[target] = hitters = [];
-            hitters.Add(attacker);
-        }
-        if (!result.WasTargetKilled || result.Receiver.Side != CombatSide.Enemy) return;
-        // 按实际承伤者读取可见标记；保留重复出牌者，死亡确认后逐份支付。
-        var assistants = result.Receiver.GetPowerInstances<GfAssistPower>()
-            .Select(mark => mark.Applier?.Player).OfType<Player>()
-            .Where(player => player != attacker).ToArray();
-        if (assistants.Length > 0) _pendingAssists[result.Receiver] = (attacker, assistants);
-    }
-
-    private async Task SettleAssist(Creature target, bool prevented)
-    {
-        if (!_pendingAssists.Remove(target, out var claim) || prevented) return;
-        foreach (var assistant in claim.Assistants)
-        {
-            await PlayerCmd.GainGold(GfAssistPower.AssistantGold, assistant);
-            await PlayerCmd.GainGold(GfAssistPower.KillerGold, claim.Killer);
-        }
     }
 
     public async Task AfterCardPlayed(PlayerChoiceContext ctx, CardPlay play)
@@ -79,29 +36,51 @@ public sealed partial class FriendCombat
         var active = _playing.LastOrDefault(item => item.Play == play);
         _playing.Remove(active);
         await OnKeyboardPlayed(ctx, card, play.Player);
-        if (play.IsFirstInSeries && play.Resources.EnergySpent >= 2)
-        {
-            foreach (var perk in ApplauseCards.Where(a => a.Owner != player && a.Owner.Creature.IsAlive
-                         && a.LastRound != _combat.RoundNumber).ToArray())
-            {
-                perk.LastRound = _combat.RoundNumber;
-                perk.Owner.Creature.GetPower<GfApplausePower>()?.RefreshIndicator();
-                await CardPileCmd.Draw(ctx, perk.Owner);
-                if (perk.Upgraded) await Shield(player, GfApplausePower.BonusBlock);
-            }
-        }
-        if (active.PotsBeforePlay != null) await PassPots(play.Player, active.PotsBeforePlay);
-        if (_calloutsAwaitingCardEnd.Remove(play, out var callouts)) await SettleCalloutCosts(ctx, callouts);
+        await SettleApplause(ctx, play, player);
+        await PassPots(play.Player, active.PotsBeforePlay);
+        await SettleCalloutsAfterCardPlayed(ctx, play);
+    }
+
+    internal void RecordHit(Creature? dealer, DamageResult result, ValueProp props, Creature target, CardModel? source)
+    {
+        Player? attacker = dealer?.Player ?? dealer?.PetOwner;
+        if (attacker == null) return;
+        RecordFocusFireHit(attacker, target, props, source);
+        RecordAssist(attacker, result);
+    }
+
+    public async Task AfterDeath(Creature creature, bool wasRemovalPrevented)
+    {
+        if (creature.Side == CombatSide.Enemy)
+            await SettleAssist(creature, wasRemovalPrevented);
+        else
+            await FileDeathClaim(creature, wasRemovalPrevented);
     }
 
     public async Task BeforeSideTurnStart(PlayerChoiceContext ctx, CombatSide side,
         IReadOnlyList<Creature> participants, ICombatState state)
     {
         if (side != CombatSide.Player) return;
-        if (_scrap.ExpireLabels()) RefreshScrapCards();
+        ExpireScrapLabels();
         await ResolveInsurance(ctx);
-        _hits.Clear();
-        _endTurnEnergy.Clear();
+        ClearFocusFireHits();
+        ClearEndTurnEnergy();
+        PrepareTurnDraw(participants, state);
+    }
+
+    // 两份保单须按玩家逐人处理。已领取死亡理赔的玩家跳过该轮的保单到期结算。
+    private async Task ResolveInsurance(PlayerChoiceContext ctx)
+    {
+        foreach (var player in _combat.Players)
+        {
+            if (await RedeemDeathPolicy(player) || !player.Creature.IsAlive) continue;
+            await ExpireDeathPolicy(ctx, player);
+            await ExpireWorkPolicy(player);
+        }
+    }
+
+    private void PrepareTurnDraw(IReadOnlyList<Creature> participants, ICombatState state)
+    {
         _thisDraw.Clear();
         foreach (var p in state.Players)
             if (participants.Contains(p.Creature) && _nextDraw.Remove(p, out int n)) _thisDraw[p] = n;
@@ -114,12 +93,14 @@ public sealed partial class FriendCombat
         if (side != CombatSide.Player) return;
         await SettleLights(ctx);
         await ExplodePots(ctx);
-        // 沿用玩家方回合末的到期时点，同时移除血条图标及其对应的赏金资格。
-        var marks = _combat.Enemies.SelectMany(enemy => enemy.GetPowerInstances<GfAssistPower>()).ToArray();
-        foreach (var mark in marks) await PowerCmd.Remove(mark);
-        // 与原先的用药期限一致，玩家方回合末结算后收回所有未触发的提示。
-        var unused = _combat.Players.SelectMany(p => p.Creature.GetPowerInstances<GfSavePotionPower>()).ToArray();
-        foreach (var effect in unused)
-            if (effect.Owner?.Powers.Contains(effect) == true) await PowerCmd.Remove(effect);
+        await ExpireAssistMarks();
+        await GfSavePotionPower.ExpireUnused(_combat);
+    }
+
+    public async Task AfterSideTurnEndLate(PlayerChoiceContext ctx, CombatSide side, IEnumerable<Creature> participants)
+    {
+        if (side != CombatSide.Player) return;
+        await FinishKeyboardTurn();
+        await SettleScrap();
     }
 }

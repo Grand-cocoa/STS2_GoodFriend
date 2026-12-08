@@ -48,11 +48,23 @@ internal static class KeyboardCardView
         }
     }
 
+    /// <summary>原版详情和网格共用一次显示克隆，各玩法分别把实牌上的标记关联到这张预览牌。</summary>
+    private static AbstractModel CloneForDisplay(AbstractModel original)
+    {
+        var preview = original.MutableClone();
+        if (original is CardModel card && preview is CardModel display)
+        {
+            KeyboardMark.LinkDisplay(card, display);
+            ScrapMark.LinkDisplay(card, display);
+        }
+        return preview;
+    }
+
     /// <summary>仅替换两个预览界面各自的模型克隆调用，让显示副本沿用实牌的代行和回收提示。</summary>
     internal static IEnumerable<CodeInstruction> LinkPreview(IEnumerable<CodeInstruction> instructions)
     {
         var clone = AccessTools.Method(typeof(AbstractModel), nameof(AbstractModel.MutableClone));
-        var displayClone = AccessTools.Method(typeof(KeyboardMark), nameof(KeyboardMark.CloneForDisplay));
+        var displayClone = AccessTools.Method(typeof(KeyboardCardView), nameof(CloneForDisplay));
         foreach (var instruction in instructions)
         {
             if (instruction.Calls(clone))

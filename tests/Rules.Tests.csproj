@@ -7,7 +7,9 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Remove="Patches/**/*.cs" />
-    <Compile Include="../src/Combat/CombatRules.cs" Link="CombatRules.cs" />
+    <Compile Include="../src/Cards/SameHere/EchoTurn.cs" Link="EchoTurn.cs" />
+    <Compile Include="../src/Cards/Insurance/InsuranceClaims.cs" Link="InsuranceClaims.cs" />
+    <Compile Include="../src/Cards/Scrap/ScrapClaims.cs" Link="ScrapClaims.cs" />
     <Compile Include="../src/Cards/HotPot/HotPotRules.cs" Link="HotPotRules.cs" />
   </ItemGroup>
 </Project>

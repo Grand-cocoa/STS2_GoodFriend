@@ -83,6 +83,10 @@ public sealed partial class FriendCombat
         else await SettleCalloutCosts(ctx, triggered);
     }
 
+    /// <summary>整张牌结算完毕后，再统一收取攻击过程中累积的报点代价。</summary>
+    private Task SettleCalloutsAfterCardPlayed(PlayerChoiceContext ctx, CardPlay play) =>
+        _calloutsAwaitingCardEnd.Remove(play, out var callouts) ? SettleCalloutCosts(ctx, callouts) : Task.CompletedTask;
+
     private static async Task SettleCalloutCosts(PlayerChoiceContext ctx, IEnumerable<Callout> callouts)
     {
         // 同一目标只取一次最终存活判定，之后每一份报点各向自己的施加者收取代价。

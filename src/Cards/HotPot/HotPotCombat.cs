@@ -7,8 +7,14 @@ public sealed partial class FriendCombat
     private static IEnumerable<GfPot> OwnedPots(Player player) =>
         player.PlayerCombatState?.AllCards.OfType<GfPot>() ?? Enumerable.Empty<GfPot>();
 
-    private async Task PassPots(Player holder, GfPot[] pots)
+    /// <summary>只抓取玩家本次亲自出牌前就有的锅，开锅本身、自动打出和额外重复不多传一次。</summary>
+    private static GfPot[] SnapshotPots(CardPlay play) => HotPotRules.IsManualPlay(play.IsAutoPlay, play.IsFirstInSeries)
+        ? OwnedPots(play.Player).OrderBy(NetCombatCardDb.Instance.GetCardId).ToArray()
+        : [];
+
+    private async Task PassPots(Player holder, GfPot[]? pots)
     {
+        if (pots == null) return;
         foreach (var pot in pots)
         {
             if (!holder.Creature.IsAlive) return;

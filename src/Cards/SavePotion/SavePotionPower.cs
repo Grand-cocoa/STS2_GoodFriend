@@ -10,6 +10,14 @@ public sealed class GfSavePotionPower : FriendPower
     public override PowerInstanceType InstanceType => PowerInstanceType.Instanced;
     public override PowerStackType StackType => PowerStackType.Single;
 
+    /// <summary>玩家方回合末收回仍未触发的用药提示。</summary>
+    internal static async Task ExpireUnused(ICombatState state)
+    {
+        var unused = state.Players.SelectMany(p => p.Creature.GetPowerInstances<GfSavePotionPower>()).ToArray();
+        foreach (var effect in unused)
+            if (effect.Owner?.Powers.Contains(effect) == true) await PowerCmd.Remove(effect);
+    }
+
     internal static async Task OnPotionUsed(Player drinker)
     {
         var effects = drinker.Creature.GetPowerInstances<GfSavePotionPower>()

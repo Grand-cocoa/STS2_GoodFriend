@@ -41,17 +41,10 @@ internal sealed class KeyboardMark
         KeyboardCardView.RefreshHand(Copy);
     }
 
-    /// <summary>原版详情和网格的显示副本沿用实牌的代行和回收提示。</summary>
-    internal static AbstractModel CloneForDisplay(AbstractModel original)
+    /// <summary>让这张预览牌沿用实牌上仍有效的代行标记。</summary>
+    internal static void LinkDisplay(CardModel original, CardModel preview)
     {
-        var preview = original.MutableClone();
-        if (original is CardModel card && preview is CardModel display)
-        {
-            if (Find(card) is { } mark)
-                Marks.Add(display, mark);
-            ScrapMark.LinkDisplay(card, display);
-        }
-        return preview;
+        if (Find(original) is { } mark) Marks.Add(preview, mark);
     }
 
     private static string TextKey(bool upgraded) => upgraded ? "GF_KEYBOARD.proxyPlus" : "GF_KEYBOARD.proxy";
