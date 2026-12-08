@@ -1,6 +1,7 @@
 """Build the gameplay DLL and a resource-only Godot pack, then verify and zip the install."""
 import argparse
 import json
+import re
 import shutil
 import subprocess
 import tempfile
@@ -10,22 +11,6 @@ from zipfile import ZIP_DEFLATED, ZipFile
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def package_windows(mod_archive):
-    scripts = ("Local-Coop-Test.cmd", "Local-Coop-Player.cmd", "Local-Coop-Workshop.ps1")
-    for suffix, include_mod in [("-Windows", True), ("-Windows-Launchers", False)]:
-        archive = mod_archive.with_name(f"{mod_archive.stem}{suffix}.zip")
-        temporary = archive.with_suffix(".zip.tmp")
-        with ZipFile(temporary, "w", compression=ZIP_DEFLATED) as out:
-            for script in scripts:
-                out.write(ROOT / "tools" / script, script)
-            if include_mod:
-                with ZipFile(mod_archive) as installed:
-                    for entry in installed.infolist():
-                        out.writestr(f"mods/{entry.filename}", installed.read(entry))
-        temporary.replace(archive)
-        print(archive)
-
-
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dotnet", default="dotnet")
@@ -33,17 +18,23 @@ def main():
     parser.add_argument("--game-data", type=Path, help="Directory containing sts2.dll")
     parser.add_argument("--no-restore", action="store_true")
     parser.add_argument("--output", type=Path, default=ROOT / "dist")
+    parser.add_argument("--version", help="Override the version for the manifest, DLL and ZIP")
     args = parser.parse_args()
 
-    build = [args.dotnet, "build", str(ROOT / "GoodFriend.csproj"), "-c", "Release", "--nologo"]
+    manifest = json.loads((ROOT / "GoodFriend.json").read_text(encoding="utf-8"))
+    version = manifest["version"] if args.version is None else args.version
+    if not re.fullmatch(r"(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}(?:-ci\.[1-9][0-9]*)?", version):
+        parser.error("expected a version such as 0.1.9 or 0.1.9-ci.4")
+    manifest["version"] = version
+
+    build = [args.dotnet, "build", str(ROOT / "GoodFriend.csproj"), "-c", "Release", "--nologo", f"-p:Version={version}"]
     if args.no_restore:
         build.append("--no-restore")
     if args.game_data:
         build.append(f"-p:Sts2DataDir={args.game_data.resolve()}")
     subprocess.run(build, check=True)
-    manifest = json.loads((ROOT / "GoodFriend.json").read_text(encoding="utf-8"))
     args.output.mkdir(parents=True, exist_ok=True)
-    archive = args.output / f"GoodFriend-{manifest['version']}.zip"
+    archive = args.output / f"GoodFriend-{version}.zip"
 
     with tempfile.TemporaryDirectory() as tmp:
         staging = Path(tmp) / "assets"
@@ -66,11 +57,11 @@ def main():
             subprocess.run([args.godot, "--headless", "--path", str(project), *command], check=True)
         temporary_zip = archive.with_suffix(".zip.tmp")
         with ZipFile(temporary_zip, "w", compression=ZIP_DEFLATED) as out:
-            for path in (ROOT / "GoodFriend.json", ROOT / "bin/Release/net9.0/GoodFriend.dll", pck):
+            out.writestr("GoodFriend/GoodFriend.json", json.dumps(manifest, ensure_ascii=False, indent=2) + "\n")
+            for path in (ROOT / "bin/Release/net9.0/GoodFriend.dll", pck):
                 out.write(path, f"GoodFriend/{path.name}")
         temporary_zip.replace(archive)
     print(archive)
-    package_windows(archive)
 
 
 if __name__ == "__main__":
