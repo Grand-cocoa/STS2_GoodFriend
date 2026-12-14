@@ -11,8 +11,7 @@ func _init() -> void:
 	for path in paths:
 		if path.ends_with(".png"):
 			var image := ResourceLoader.load(path) as Texture2D
-			var expected := Vector2i(96, 96) if "/icons/" in path else Vector2i(500, 380)
-			if not image or Vector2i(image.get_size()) != expected:
+			if not image or not valid_texture_size(path, image.get_size()):
 				push_error("Missing or invalid texture " + path)
 				quit(1)
 				return
@@ -22,3 +21,15 @@ func _init() -> void:
 			return
 	print("Verified ", paths.size(), " resources from the mounted GoodFriend PCK")
 	quit(0)
+
+## 审稿场景保留各自的宽幅比例，遗物使用透明方图。其余资源按固定规格校验。
+func valid_texture_size(path: String, size: Vector2i) -> bool:
+	if "/events/" in path:
+		return size.y > 0 and size.x >= 2 * size.y
+	if "/relics/" in path:
+		return size.x == size.y and size.x >= 96
+	if "/enchantments/" in path:
+		return size == Vector2i(64, 64)
+	if "/icons/" in path:
+		return size == Vector2i(96, 96)
+	return size == Vector2i(500, 380)

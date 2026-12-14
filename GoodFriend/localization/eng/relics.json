@@ -1,0 +1,17 @@
+{
+  "GF_PHOTOGRAPHER.title": "Out of Frame",
+  "GF_PHOTOGRAPHER.description": "Every [blue]3[/blue] cards [gold]On Film[/gold] played by your party, gain {energyPrefix:energyIcons(1)}.",
+  "GF_PHOTOGRAPHER.flavor": "The edges have already yellowed.\nYou're quite sure you just took this.",
+  "GF_EMPTY_POT.title": "Empty Pot",
+  "GF_EMPTY_POT.description": "Whenever an ally uses a Potion, heal [green]2[/green] HP.",
+  "GF_EMPTY_POT.flavor": "Something unidentifiable is still stuck to the bottom.",
+  "GF_RECEIPT.title": "Shared Receipt",
+  "GF_RECEIPT.description": "Once per shop, after you make a purchase, the next ally to buy an item pays [blue]25[/blue] less Gold.",
+  "GF_RECEIPT.flavor": "“You saved someone else 25 Gold today.”",
+  "GF_CAP_COLLECTOR.title": "Cap Collector",
+  "GF_CAP_COLLECTOR.description": "Whenever an ally uses a Potion, collect [blue]1[/blue] cap. Trade every [blue]3[/blue] caps for a random Potion. Keep the caps if your slots are full.",
+  "GF_CAP_COLLECTOR.flavor": "“Three caps for a free bottle. All disputes are settled by the Merchant.”",
+  "GF_CHALK.title": "Chalk Stub",
+  "GF_CHALK.description": "Upon pickup, enchant an Attack with [gold]Insight[/gold].",
+  "GF_CHALK.flavor": "“Right there. Trust me.”"
+}

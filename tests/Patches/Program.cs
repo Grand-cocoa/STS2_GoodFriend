@@ -14,6 +14,11 @@ var reader = new ReaderParameters { AssemblyResolver = resolver };
 using var game = ModuleDefinition.ReadModule(args[1], reader);
 using var mod = ModuleDefinition.ReadModule(args[0], reader);
 var errors = new List<string>();
+// 同名属性的返回类型也可能改变（例如 0.115 的事件列表）。只校验补丁签名会漏掉运行时的方法缺失。
+foreach (var reference in mod.GetMemberReferences().Where(r => r.DeclaringType.Scope.Name == game.Assembly.Name.Name))
+{
+    if (reference.Resolve() == null) errors.Add($"游戏程序集缺少模组引用的成员：{reference.FullName}");
+}
 // 普通选队友沿用原版，只保留借款牌的额外目标限制，避免通用补丁再次覆盖判定结果。
 const string BorrowTargetPatch = "GoodFriend.BorrowTarget";
 var targetValidationPatches = new List<string>();
@@ -101,6 +106,24 @@ void Check(TypeDefinition patch, MethodDefinition? target)
         var exhaust = Calls("CardCmd", "Exhaust");
         if (orbs.Length != 1 || piles.Length == 0 || exhaust.Length == 0 || orbs[0] >= piles[0] || piles[0] >= exhaust[0])
             errors.Add($"{target.FullName} 的球槽、手牌及虚无消耗顺序与代行结算不符。");
+    }
+    if (patch.Name == "FriendEventPool")
+    {
+        int sharedPools = target.Body.Instructions.Count(i => i.Operand is MethodReference method
+            && method.DeclaringType.Name == "ModelDb" && method.Name == "get_AllSharedEvents");
+        if (sharedPools != 1 || target.Parameters[2].Name != "isMultiplayer")
+            errors.Add("生成房间时的共享事件池或联机参数发生变化。");
+    }
+    if (patch.Name == "WeakSpotAttack")
+    {
+        // 随机目标在此处已经确定，破盾必须早于伤害预结算。
+        var wrapper = patch.Methods.Single(m => m.Name == "ResolveDamage");
+        int damageCalls = target.Body.Instructions.Count(i => i.Operand is MethodReference method
+            && method.DeclaringType.Name == "CreatureCmd" && method.Name == "Damage"
+            && method.ReturnType.FullName == wrapper.ReturnType.FullName
+            && method.Parameters.Select(p => p.ParameterType.FullName)
+                .SequenceEqual(wrapper.Parameters.Select(p => p.ParameterType.FullName)));
+        if (damageCalls != 1) errors.Add($"弱点锁定预期拦截一处攻击伤害，实际找到 {damageCalls} 处。");
     }
     if (patch.Name is "KeyboardInspectPreview" or "KeyboardGridPreview")
     {

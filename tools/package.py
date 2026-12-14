@@ -10,6 +10,20 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
 
+# 审稿原图只维护一份。事件与附魔使用游戏按模型名查找的路径，遗物和功效走模组目录。
+EVENT_ART = {
+    "总得有人拍照": "images/events/gf_group_photo.png",
+    "最后一口": "images/events/gf_last_sip.png",
+    "失物招领": "images/events/gf_lost_property.png",
+    "没入镜的人": "GoodFriend/relics/GF_PHOTOGRAPHER.png",
+    "空锅": "GoodFriend/relics/GF_EMPTY_POT.png",
+    "凑单小票": "GoodFriend/relics/GF_RECEIPT.png",
+    "瓶盖收藏家": "GoodFriend/relics/GF_CAP_COLLECTOR.png",
+    "半截粉笔": "GoodFriend/relics/GF_CHALK.png",
+    "识破_64": "images/enchantments/gf_insight.png",
+    "弱点锁定_96": "GoodFriend/icons/GF_WEAK_SPOT.png",
+}
+
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
@@ -44,10 +58,16 @@ def main():
         for project in (staging, checker):
             shutil.copyfile(ROOT / "project.godot", project / "project.godot")
         shutil.copytree(ROOT / "GoodFriend", staging / "GoodFriend", ignore=shutil.ignore_patterns("*.import"))
+        for name, relative_path in EVENT_ART.items():
+            destination = staging / relative_path
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(ROOT / "docs" / "事件与遗物审稿" / f"{name}.png", destination)
         resources = sorted("res://" + p.relative_to(staging).as_posix()
-                           for p in (staging / "GoodFriend").rglob("*") if p.is_file())
+                           for folder in ("GoodFriend", "images")
+                           for p in (staging / folder).rglob("*") if p.is_file())
         resource_list = Path(tmp) / "resources.txt"
-        resource_list.write_text("\n".join(resources), encoding="utf-8")
+        # Godot 按换行符分割清单，Windows 自动添加的回车会被当作文件名的一部分。
+        resource_list.write_text("\n".join(resources), encoding="utf-8", newline="\n")
         pck = Path(tmp) / "GoodFriend.pck"
         for project, command in [
             (staging, ["--editor", "--import"]),

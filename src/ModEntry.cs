@@ -2,6 +2,7 @@ using System.Reflection;
 using HarmonyLib;
 using MegaCrit.Sts2.Core.Logging;
 using MegaCrit.Sts2.Core.Modding;
+using MegaCrit.Sts2.Core.Models.RelicPools;
 
 namespace GoodFriend;
 
@@ -33,6 +34,12 @@ public static class ModEntry
             if (type != typeof(GfCrowd) && !type.IsSubclassOf(typeof(TransientCard)))
                 ModHelper.AddModelToPool(typeof(ColorlessCardPool), type);
         }
+        // 事件遗物单独登记，只有其余三件参与常规抽取。
+        ModHelper.AddModelToPool(typeof(EventRelicPool), typeof(GfPhotographer));
+        ModHelper.AddModelToPool(typeof(EventRelicPool), typeof(GfEmptyPot));
+        ModHelper.AddModelToPool(typeof(SharedRelicPool), typeof(GfReceipt));
+        ModHelper.AddModelToPool(typeof(SharedRelicPool), typeof(GfCapCollector));
+        ModHelper.AddModelToPool(typeof(SharedRelicPool), typeof(GfChalk));
         ModHelper.SubscribeForCombatStateHooks(Id, state =>
             state.Players.Count > 1 ? [FriendCombat.For(state).Listener] : []);
         CombatManager.Instance.PlayerEndedTurn += FriendCombat.RecordEndTurnEnergy;

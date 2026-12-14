@@ -18,6 +18,8 @@ internal static class KeyboardCardView
     /// <summary>原版先完成费用、附魔和侵蚀说明，再追加当前有效的代行和回收文字。</summary>
     internal static void AppendLabel(CardModel card, ref string text)
     {
+        if (EventCardMarks.IsRecorded(card))
+            AppendGoldLabel(EventCardMarks.RecordedLabel.GetFormattedText(), ref text);
         if (KeyboardMark.Find(card) is { } keyboard)
             AppendGoldLabel(keyboard.Label.GetFormattedText(), ref text);
         if (ScrapMark.Find(card) != null)
@@ -97,6 +99,8 @@ internal static class KeyboardCardHover
 {
     private static void Postfix(CardModel __instance, ref IEnumerable<IHoverTip> __result)
     {
+        if (EventCardMarks.IsRecorded(__instance))
+            __result = __result.Append(EventCardMarks.RecordedTip());
         if (KeyboardMark.Find(__instance) is { } mark)
             __result = __result.Append(KeyboardMark.Hover(mark.Upgraded, mark.Sender));
         if (ScrapMark.Find(__instance) is { } scrap)

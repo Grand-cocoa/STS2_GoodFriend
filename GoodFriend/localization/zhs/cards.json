@@ -1,4 +1,6 @@
 {
+  "GF_RECORDED.title": "被记录",
+  "GF_RECORDED.description": "这张牌曾被一台奇怪的照相机记录下来。全队每打出3张被记录的牌，摄影师获得1点能量。",
   "GF_WORK_COVER.title": "工伤报销",
   "GF_WORK_COVER.description": "失去 1 点生命。为一名队友投保至{IfUpgraded:show:战斗结束|下回合开始}。其下次因敌人攻击失去生命且存活时，回复 5 点生命，你下回合多抽 1 张。每人每场限赔一次。",
   "GF_OFFER_BOTTLE.title": "你拿，你拿",

@@ -1,4 +1,5 @@
 {
+  "GF_DEPOSIT": "选择一张牌放到失物招领柜台上。",
   "GOOD_FRIEND.energy": "获得{RewardEnergy:energyIcons()}。",
   "GOOD_FRIEND.draw": "抽{RewardDraw}张牌。",
   "GOOD_FRIEND.block": "获得{RewardBlock}点格挡。"

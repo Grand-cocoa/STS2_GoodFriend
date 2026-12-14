@@ -1,4 +1,6 @@
 {
+  "GF_RECORDED.title": "On Film",
+  "GF_RECORDED.description": "A strange camera captured this card. Every 3 cards On Film played by the party grant the photographer 1 Energy.",
   "GF_WORK_COVER.title": "Workers’ Comp",
   "GF_WORK_COVER.description": "Lose 1 HP. Insure an ally until {IfUpgraded:show:combat ends|next turn}. The next time an enemy attack costs them HP and they survive, heal them for 5 and draw 1 extra next turn. One payout per ally per combat.",
   "GF_OFFER_BOTTLE.title": "After You",

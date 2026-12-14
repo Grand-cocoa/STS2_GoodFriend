@@ -1,4 +1,6 @@
 {
+  "GF_WEAK_SPOT_POWER.title": "Weak Spot",
+  "GF_WEAK_SPOT_POWER.description": "Before the next attack hits this enemy, remove all of its [gold]Block[/gold] and this effect.",
   "GF_SAVE_POTION_POWER.title": "Saving That Potion?",
   "GF_SAVE_POTION_POWER.description": "The next time you use a potion, you and the player who gave you this effect each draw {Amount} {Amount:plural:card|cards}.",
   "GF_SAVE_POTION_POWER.smartDescription": "The next time you use a potion, you and [gold]{ApplierName}[/gold] each draw {Amount} {Amount:plural:card|cards}.",

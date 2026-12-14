@@ -1,4 +1,5 @@
 using MegaCrit.Sts2.Core.Commands.Builders;
+using MegaCrit.Sts2.Core.Saves.Runs;
 
 namespace GoodFriend;
 
@@ -6,6 +7,10 @@ namespace GoodFriend;
 public abstract class FriendCard(int cost, CardType type, CardRarity rarity, TargetType target, bool show = true)
     : CardModel(cost, type, rarity, target, show)
 {
+    // 在原版联机属性表中登记事件标记，同一个名字也可用于其他角色的卡牌存档。
+    [SavedProperty(SerializationCondition.SaveIfNotTypeDefault)]
+    public int GfEventFlags { get; set; }
+
     public override CardMultiplayerConstraint MultiplayerConstraint => CardMultiplayerConstraint.MultiplayerOnly;
     public override CardPoolModel Pool => ModelDb.CardPool<ColorlessCardPool>();
     public virtual string Art => Id.Entry;

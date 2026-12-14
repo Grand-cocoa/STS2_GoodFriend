@@ -1,0 +1,17 @@
+{
+  "GF_PHOTOGRAPHER.title": "没入镜的人",
+  "GF_PHOTOGRAPHER.description": "全队每累计打出[blue]3[/blue]张带有[gold]被记录[/gold]标签的牌时，你获得{energyPrefix:energyIcons(1)}。",
+  "GF_PHOTOGRAPHER.flavor": "一张边缘已经泛黄的照片。\n你很确定这是刚刚拍的。",
+  "GF_EMPTY_POT.title": "空锅",
+  "GF_EMPTY_POT.description": "每当一名队友使用药水时，你回复[green]2[/green]点生命。",
+  "GF_EMPTY_POT.flavor": "锅底还粘着些难以辨认的东西。",
+  "GF_RECEIPT.title": "凑单小票",
+  "GF_RECEIPT.description": "每间商店限一次。当你购买商品后，下一位购买商品的队友享受[blue]25[/blue]金币的优惠。",
+  "GF_RECEIPT.flavor": "「您本次消费共为他人节省了25金币。」",
+  "GF_CAP_COLLECTOR.title": "瓶盖收藏家",
+  "GF_CAP_COLLECTOR.description": "每当一名队友使用药水时，收集[blue]1[/blue]个瓶盖。每收集[blue]3[/blue]个瓶盖，随机获得一瓶药水。药水栏满时保留瓶盖。",
+  "GF_CAP_COLLECTOR.flavor": "「集齐三个瓶盖，即可免费兑换一瓶。活动最终解释权归商人所有。」",
+  "GF_CHALK.title": "半截粉笔",
+  "GF_CHALK.description": "拾取时，为一张攻击牌附魔[gold]识破[/gold]。",
+  "GF_CHALK.flavor": "「就是这个位置。相信我。」"
+}

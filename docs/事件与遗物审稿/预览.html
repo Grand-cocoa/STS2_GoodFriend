@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>好朋友 · 事件与遗物审稿</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #111316; color: #eee6d5; font: 15px/1.6 "Microsoft YaHei", sans-serif; }
+  main { width: min(1320px, 94%); margin: 24px auto 42px; }
+  header, .bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  header { padding-bottom: 14px; border-bottom: 1px solid #3b3b38; flex-wrap: wrap; }
+  h1, h2, h3, p, figure { margin: 0; }
+  h1 { font-size: 22px; font-weight: 600; }
+  h2 { font-size: 17px; }
+  header span, label, small, summary { color: #bab5a9; font-size: 13px; }
+  label, summary, input { cursor: pointer; }
+  input { vertical-align: -2px; accent-color: #e2b266; }
+  .gallery { display: grid; grid-template-columns: 2.1fr 1fr; gap: 26px; }
+  .bar { min-height: 54px; }
+  .scenes, .items { display: grid; gap: 12px; }
+  .scenes { container-type: inline-size; }
+  .scene, .item { position: relative; color: inherit; text-decoration: none; border-radius: 6px; overflow: hidden; }
+  a { cursor: zoom-in; }
+  a:focus-visible, a:hover { outline: 2px solid #d6ac69; outline-offset: 2px; }
+  .scene img { width: 100%; display: block; }
+  .copy { position: absolute; width: 38.5%; top: 50%; right: 4%; transform: translateY(-50%); font-size: 1.8cqw; line-height: 1.65; color: #e0d8c9; }
+  .copy p { text-wrap: pretty; }
+  .copy h3 { font: bold 3.05cqw/1.4 "SimSun", serif; color: #f3ce85; margin-bottom: 1.2cqw; }
+  .copy p + p { margin-top: .85cqw; }
+  .copy strong { color: #f1c980; }
+  section:has(#story:not(:checked)) .copy { display: none; }
+  .relics { display: flex; flex-direction: column; }
+  .items { flex: 1; grid-template-rows: repeat(7, 1fr); }
+  .item { display: grid; grid-template-columns: minmax(76px, 1.1fr) 48px 1fr; gap: 5%; align-items: center; background: #23262d; padding: 18px 6%; }
+  .item img { display: block; width: 100%; }
+  .item .card-icon { width: 35px; justify-self: center; }
+  .item .power-icon { width: 40px; justify-self: center; }
+  .item b { display: block; font-size: clamp(14px, 1.4vw, 18px); }
+  section:has(#paper:checked) .item { background: #e3dfd5; color: #22242a; }
+  section:has(#paper:checked) small { color: #5b5146; }
+  details { margin-top: 22px; border-top: 1px solid #3b3b38; padding-top: 14px; }
+  details p { margin-top: 10px; font-size: 14px; color: #d0cbbf; }
+  @media (max-width: 950px) {
+    .gallery { grid-template-columns: 1fr; gap: 8px; }
+    .items { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); grid-template-rows: auto; }
+    .item { grid-template-columns: 92px 48px 1fr; }
+  }
+</style>
+<main>
+  <header><h1>好朋友 · 事件与遗物</h1><span>点击图片查看原图　·　文案仅作排版预览</span></header>
+  <div class="gallery">
+    <section>
+      <div class="bar">
+        <h2>事件场景</h2>
+        <label><input id="story" type="checkbox" checked> 叠加开场文案</label>
+      </div>
+      <div class="scenes">
+        <a class="scene" href="总得有人拍照.png">
+          <img src="总得有人拍照.png" alt="总得有人拍照">
+          <div class="copy">
+            <h3>总得有人拍照</h3>
+            <p>你们在一具干瘪的尸体上发现了一台<strong>照相机</strong>。</p>
+            <p>你们从尸体的膝头和脚边拾起几张照片。照片里是一群冒险者，他们似乎很喜欢拍照。</p>
+            <p>奇怪的是，每往后翻一张，照片里的人就少一个。</p>
+            <p>你们检查了一下照相机。</p>
+            <p><strong>还剩一张底片。</strong></p>
+          </div>
+        </a>
+        <a class="scene" href="最后一口.png">
+          <img src="最后一口.png" alt="最后一口">
+          <div class="copy">
+            <h3>最后一口</h3>
+            <p>一股浓郁的肉香将你们引向了一间狭小的餐馆。</p>
+            <p>一个围着油腻围裙的生物正忙着擦拭桌子。见到你们，它指了指角落里的一口锅。</p>
+            <p>「今天的特价浓汤，免费。」</p>
+            <p>锅里只剩下了最后一点汤。</p>
+            <p>墙上歪歪扭扭地写着一行字。</p>
+            <p><strong>「请为其他客人着想。」</strong></p>
+          </div>
+        </a>
+        <a class="scene" href="失物招领.png">
+          <img src="失物招领.png" alt="失物招领">
+          <div class="copy">
+            <h3>失物招领</h3>
+            <p>一只长着六条手臂的生物坐在柜台后面，忙碌地整理着身后的货架。</p>
+            <p>货架上摆满了各种各样的东西。生锈的剑、发霉的面包、一颗仍在跳动的心脏。</p>
+            <p>「丢了什么？」</p>
+            <p>你们摇了摇头。</p>
+            <p>它不耐烦地指了指柜台上的告示。</p>
+            <p><strong>「本处仅受理失物招领业务。」</strong></p>
+            <p>「那就先丢点什么。」</p>
+          </div>
+        </a>
+      </div>
+    </section>
+    <section class="relics">
+      <div class="bar">
+        <h2>图标对照 <small>遗物 48 · 附魔 35 · 状态 40 像素</small></h2>
+        <label><input id="paper" type="checkbox"> 浅色底</label>
+      </div>
+      <div class="items">
+        <a class="item" href="没入镜的人.png">
+          <img src="没入镜的人.png" alt="泛黄的三人合照"><img src="没入镜的人.png" alt="">
+          <span><b>没入镜的人</b><small>事件 · 总得有人拍照</small></span>
+        </a>
+        <a class="item" href="空锅.png">
+          <img src="空锅.png" alt="锅底还粘着一些残渣"><img src="空锅.png" alt="">
+          <span><b>空锅</b><small>事件 · 最后一口</small></span>
+        </a>
+        <a class="item" href="凑单小票.png">
+          <img src="凑单小票.png" alt="用红笔圈出 25 的小票"><img src="凑单小票.png" alt="">
+          <span><b>凑单小票</b><small>普通</small></span>
+        </a>
+        <a class="item" href="瓶盖收藏家.png">
+          <img src="瓶盖收藏家.png" alt="印着药瓶的三枚瓶盖"><img src="瓶盖收藏家.png" alt="">
+          <span><b>瓶盖收藏家</b><small>罕见</small></span>
+        </a>
+        <a class="item" href="半截粉笔.png">
+          <img src="半截粉笔.png" alt="一截白粉笔和歪歪扭扭的圈"><img src="半截粉笔.png" alt="">
+          <span><b>半截粉笔</b><small>普通</small></span>
+        </a>
+        <a class="item" href="识破.png">
+          <img src="识破.png" alt="瞳孔中闪着金色四芒星的青色眼睛"><img class="card-icon" src="识破_64.png" alt="">
+          <span><b>识破</b><small>附魔 · 半截粉笔</small></span>
+        </a>
+        <a class="item" href="弱点锁定.png">
+          <img src="弱点锁定.png" alt="朱红盾面上的金色四芒星"><img class="power-icon" src="弱点锁定_96.png" alt="">
+          <span><b>弱点锁定</b><small>敌方状态 · 识破</small></span>
+        </a>
+      </div>
+    </section>
+  </div>
+  <details>
+    <summary>绘图提示词 · 中文摘要</summary>
+    <p>事件场景采用约 2.13∶1 的横向全景。参考原版事件插画的手绘暗色奇幻风格、棱角分明的明暗色块和舞台式构图。光线与主角集中在左侧三分之一附近，右半部用安静的暗色轮廓延续空间。画面中不放文字、界面和边框。</p>
+    <p>《总得有人拍照》用冷青色月光照亮遗骸胸前的黄铜相机。手臂无力垂落，一张三人合照斜落在膝头，双人照和单人照散落在脚边的石地上，旁边放一块平顶石头。</p>
+    <p>《最后一口》让独眼厨师一手擦桌，一手指向双耳铁锅，锅底仅剩一小汪金色浓汤。用琥珀色炉火勾出手指和锅沿。</p>
+    <p>《失物招领》在昏暗的格子货架前，六臂柜员戴圆眼镜，举着发霉的面包、心脏、钥匙和印章，另两只手翻账本、指告示。</p>
+    <p>遗物采用方形透明底，圆润剪影、深咖啡色粗线、奶白色外描边和两层明暗。依次画泛黄合照与误入镜头的指尖、沿用《锅》造型的无盖空锅、红圈标出 25 的皱纸小票、印有药瓶的红黄青三枚瓶盖，以及画出歪圈的半截白粉笔。</p>
+    <p>附魔「识破」参考原版附魔图标的手绘色块。方形透明底，眼尾向右上扬，粉笔白的眼形配浅灰蓝阴影。青色虹膜、深靛色瞳孔，中心一颗金色四芒星，在 35 像素下也能看清。</p>
+    <p>敌方状态「弱点锁定」参考原版负面状态的简洁剪影。方形透明底，朱红盾面中央嵌入「识破」的金色四芒星，用深酒红色衬出星形破绽，在 40 像素下保持清晰。</p>
+  </details>
+</main>
+</html>

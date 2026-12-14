@@ -1,4 +1,5 @@
 {
+  "GF_DEPOSIT": "Choose a card to leave at the Lost and Found.",
   "GOOD_FRIEND.energy": "Gain {RewardEnergy:energyIcons()}.",
   "GOOD_FRIEND.draw": "Draw {RewardDraw} cards.",
   "GOOD_FRIEND.block": "Gain {RewardBlock} Block."

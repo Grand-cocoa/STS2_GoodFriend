@@ -1,4 +1,4 @@
-// 独立运行传锅、搭档首牌、保险和回收的战斗规则回归测试，无需启动游戏。
+// 独立运行战斗、事件和商店规则回归测试，无需启动游戏。
 using GoodFriend;
 
 int checks = 0;
@@ -7,6 +7,19 @@ void Expect(bool actual, string scenario)
     if (!actual) throw new InvalidOperationException(scenario);
     checks++;
 }
+
+// 选择喝汤的人数和最后实际喝到的人数可能不同，洗碗工钱取前者。
+Expect(FriendRules.Meal(SoupChoice.Drink, 1, 0) == new SoupReward(Health: 12), "独自喝汤");
+Expect(FriendRules.Meal(SoupChoice.Drink, 3, 0) == new SoupReward(Health: 3), "多人分汤");
+Expect(FriendRules.Meal(SoupChoice.Drink, 1, 1) == default, "锅被端走时没有汤");
+Expect(FriendRules.Meal(SoupChoice.Drink, 1, 2) == default, "争锅时汤洒了");
+Expect(FriendRules.Meal(SoupChoice.Wash, 1, 1) == new SoupReward(Gold: 15), "有人选喝汤时洗碗得基础工钱");
+Expect(FriendRules.Meal(SoupChoice.Wash, 0, 0) == new SoupReward(Gold: 30), "全员洗碗得双倍工钱");
+Expect(FriendRules.Meal(SoupChoice.Take, 1, 1) == new SoupReward(GetsPot: true), "独自端走空锅");
+Expect(FriendRules.Meal(SoupChoice.Take, 0, 3) == new SoupReward(Health: -6), "多人争锅各失去生命");
+Expect(FriendRules.Meal(SoupChoice.Skipped, 0, 0) == default, "缺席玩家不参与结算");
+Expect(FriendRules.DiscountedPrice(10) == 0 && FriendRules.DiscountedPrice(25) == 0, "小票最多抵扣整笔售价");
+Expect(FriendRules.DiscountedPrice(75) == 50, "删牌服务同样减免25金币");
 
 // 模拟原版先扣格挡、再扣生命的同一击，覆盖不足三点的尾数、刚好破盾和无法破盾。
 foreach (var (damage, block, blockLeft, hpLost) in new[]
