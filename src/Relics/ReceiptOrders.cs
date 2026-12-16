@@ -1,157 +1,143 @@
 using HarmonyLib;
+using MegaCrit.Sts2.Core.Context;
+using MegaCrit.Sts2.Core.Entities.Gold;
 using MegaCrit.Sts2.Core.Entities.Merchant;
-using MegaCrit.Sts2.Core.Logging;
+using MegaCrit.Sts2.Core.Entities.Relics;
+using MegaCrit.Sts2.Core.GameActions;
 using MegaCrit.Sts2.Core.Multiplayer.Game;
-using MegaCrit.Sts2.Core.Multiplayer.Messages.Game;
-using MegaCrit.Sts2.Core.Multiplayer.Serialization;
-using MegaCrit.Sts2.Core.Multiplayer.Transport;
+using MegaCrit.Sts2.Core.Nodes;
+using MegaCrit.Sts2.Core.Rooms;
 using MegaCrit.Sts2.Core.Runs;
 
 namespace GoodFriend;
 
-/// <summary>原版先在买家本地执行购买。涉及小票时，让所有端按主机看到的顺序调用原版购买流程。</summary>
-internal sealed class ReceiptOrders
+/// <summary>每间商店独立记账。只同步买家本次是否使用优惠，不让队友互相等待选牌。</summary>
+internal sealed class ReceiptOrders(MerchantSynchronizer merchant)
 {
     private static ReceiptOrders? _current;
-    private static RunLocationTargetedMessageBuffer? _receiver;
-    private readonly MerchantSynchronizer _shop;
-    private readonly INetGameService _net;
-    private readonly RunLocationTargetedMessageBuffer _buffer;
-    private readonly Queue<ulong> _order = new();
-    private readonly Dictionary<ulong, Queue<Request>> _requests = new();
-    private bool _processing;
+    private readonly MerchantSynchronizer _shop = merchant;
+    private readonly ReceiptDiscounts _discounts = new();
+    private readonly Dictionary<MerchantEntry, bool> _purchases = [];
+    private readonly Dictionary<ulong, SemaphoreSlim> _buyers = [];
 
-    // 每个玩家自己的请求有序到达，跨玩家的先后由主机的可靠消息确定。
-    private sealed record Request(MerchantInventory Inventory, uint Entry, TaskCompletionSource<bool> Completion);
+    // 只传递这一笔的决定，保留原版购买消息中的商品编号和原有结构。
+    private enum Payment { Regular = 0, Discounted = 1 }
 
-    private ReceiptOrders(MerchantSynchronizer shop, RunManager run)
+    // 进店时不按初始货架筛选，补货后买到的小票也能在本店首次发放。
+    internal static void Begin(MerchantSynchronizer merchant)
     {
-        _shop = shop;
-        _net = run.NetService;
-        _buffer = run.RunLocationTargetedBuffer;
-    }
-
-    // 慢端进店之前也可能先收到主机发号。提前注册，让原版按房间缓存并在入场后投递。
-    internal static void Listen(RunManager run)
-    {
-        Stop();
-        if (run.NetService.Type != NetGameType.Client) return;
-        _receiver = run.RunLocationTargetedBuffer;
-        _receiver.RegisterMessageHandler<ReceiptOrderMessage>(Receive);
-    }
-
-    internal static void Stop()
-    {
-        Close();
-        _receiver?.UnregisterMessageHandler<ReceiptOrderMessage>(Receive);
-        _receiver = null;
-    }
-
-    internal static void Begin(MerchantSynchronizer shop)
-    {
-        Close();
-        var run = RunManager.Instance;
-        if (run.NetService?.Type is not (NetGameType.Host or NetGameType.Client)) return;
-        var local = shop.GetLocalInventory();
-        if (local.IsBlitzShop) return;
-        var players = local.Player.RunState.Players;
-        if (players.Any(p => p.GetRelic<GfReceipt>() != null ||
-            shop.GetInventoryFor(p).RelicEntries.Any(entry => entry.Model is GfReceipt)))
-            _current = new ReceiptOrders(shop, run);
-    }
-
-    internal static void Close()
-    {
-        if (_current is not { } session) return;
         _current = null;
-        foreach (var pending in session._requests.Values.SelectMany(queue => queue))
-            pending.Completion.TrySetResult(false);
+        if (RunManager.Instance.NetService?.Type is not (NetGameType.Host or NetGameType.Client)) return;
+        var local = merchant.GetLocalInventory();
+        if (!local.IsBlitzShop && local.Player.RunState.GameMode != GameMode.Blitz)
+            _current = new ReceiptOrders(merchant);
     }
 
-    internal static Task<bool>? Enqueue(MerchantSynchronizer shop, Player buyer, uint entry)
+    internal static void Close() => _current = null;
+
+    // 货架只读次数。订单执行期间，验资、扣款和购买记录共用买家同步的决定。
+    internal static bool DiscountApplies(MerchantEntry entry) =>
+        _current is { } store && entry.Player.RunState.CurrentRoom is MerchantRoom &&
+        (store._purchases.TryGetValue(entry, out var applies)
+            ? applies : store._discounts.Remaining(entry.Player.NetId) > 0);
+
+    internal static Task<bool>? Purchase(MerchantSynchronizer shop, Player buyer, uint entryId)
     {
-        if (_current is not { } session || session._shop != shop) return null;
-        var completion = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-        if (!session._requests.TryGetValue(buyer.NetId, out var queue))
-            session._requests.Add(buyer.NetId, queue = new Queue<Request>());
-        queue.Enqueue(new Request(shop.GetInventoryFor(buyer), entry, completion));
-        if (session._net.Type == NetGameType.Host)
-        {
-            session._order.Enqueue(buyer.NetId);
-            session._net.SendMessage(new ReceiptOrderMessage { Location = session._buffer.CurrentLocation, Buyer = buyer.NetId });
-        }
-        session.Process();
-        return completion.Task;
+        if (_current is not { } store || store._shop != shop || buyer.RunState.CurrentRoom is not MerchantRoom)
+            return null;
+        return store.Purchase(buyer, entryId);
     }
 
-    private static void Receive(ReceiptOrderMessage message, ulong sender)
+    /// <summary>原版选择编号按玩家递增，即使不同玩家的消息先后颠倒，各端也能按同一价格结算。</summary>
+    private async Task<bool> Decide(Player buyer)
     {
-        if (_current is not { } session || session._buffer.CurrentLocation != message.Location ||
-            session._net is not INetClientGameService client || client.NetClient?.HostNetId != sender) return;
-        session._order.Enqueue(message.Buyer);
-        session.Process();
+        var choices = RunManager.Instance.PlayerChoiceSynchronizer;
+        uint id = choices.ReserveChoiceId(buyer);
+        if (!LocalContext.IsMe(buyer))
+            return (await choices.WaitForRemoteChoice(buyer, id)).AsIndex() == (int)Payment.Discounted;
+
+        var payment = _discounts.Remaining(buyer.NetId) > 0 ? Payment.Discounted : Payment.Regular;
+        choices.SyncLocalChoice(buyer, id, PlayerChoiceResult.FromIndex((int)payment));
+        return payment == Payment.Discounted;
     }
 
-    private void Process()
+    private async Task<bool> Purchase(Player buyer, uint entryId)
     {
-        if (!_processing) _ = ProcessQueue();
-    }
-
-    /// <summary>顺序通知和原版购买消息可能先后颠倒。两者齐备才扣款，取消删牌也会释放下一笔。</summary>
-    private async Task ProcessQueue()
-    {
-        _processing = true;
+        // 原版只在买家本机防止重复点击。慢端重放同一玩家连续买同一补货位时，
+        // 必须等上一笔完成才能读取新商品。不同玩家各自处理，互不阻塞。
+        if (!_buyers.TryGetValue(buyer.NetId, out var gate))
+            _buyers.Add(buyer.NetId, gate = new SemaphoreSlim(1, 1));
+        await gate.WaitAsync();
         try
         {
-            while (_current == this && _order.TryPeek(out ulong buyer) &&
-                   _requests.TryGetValue(buyer, out var requests) && requests.TryDequeue(out var request))
-            {
-                _order.Dequeue();
-                try
-                {
-                    bool bought = await request.Inventory.TryPurchaseEntryWithIdUnsynchronized(request.Entry);
-                    request.Completion.TrySetResult(bought);
-                }
-                catch (Exception error)
-                {
-                    request.Completion.TrySetException(error);
-                }
-            }
+            if (_current != this) return false;
+            var inventory = _shop.GetInventoryFor(buyer);
+            var entry = inventory.AllEntries.FirstOrDefault(item => item.Id == entryId);
+            return entry != null && await Pay(inventory, entry, entryId);
         }
         finally
         {
-            _processing = false;
+            gate.Release();
         }
     }
-}
 
-/// <summary>仅同步购买次序，商品编号、删牌选项和购买资格仍由游戏处理。</summary>
-public struct ReceiptOrderMessage : INetMessage, IRunLocationTargetedMessage
-{
-    public RunLocation Location { get; set; }
-    internal ulong Buyer;
-    public readonly bool ShouldBroadcast => false;
-    public readonly bool ShouldBuffer => true;
-    public readonly NetTransferMode Mode => NetTransferMode.Reliable;
-    public readonly LogLevel LogLevel => LogLevel.VeryDebug;
-
-    public readonly void Serialize(PacketWriter writer)
+    private async Task<bool> Pay(MerchantInventory inventory, MerchantEntry entry, uint entryId)
     {
-        writer.Write(Location);
-        writer.WriteULong(Buyer);
+        var buyer = entry.Player;
+        bool applies = await Decide(buyer);
+        if (_current != this) return false;
+        _purchases[entry] = applies;
+        bool refresh = false;
+        try
+        {
+            bool success = await inventory.TryPurchaseEntryWithIdUnsynchronized(entryId);
+            if (!success || _current != this) return success;
+
+            // 购入遗物后再检查买家本人，涵盖买下小票的这笔交易，包括补货后才出现的小票。
+            var receipt = buyer.GetRelic<GfReceipt>();
+            bool issue = receipt is { IsMelted: false, Status: RelicStatus.Normal };
+            bool used = _purchases[entry];
+            _discounts.Complete(buyer.NetId, success, used, issue);
+            refresh = LocalContext.IsMe(buyer) ? used : issue;
+            if (issue) receipt!.Issue();
+            return true;
+        }
+        finally
+        {
+            _purchases.Remove(entry);
+            // 选牌期间收到了新优惠，即使取消，也要把原来锁住的价格恢复为当前优惠价。
+            if (_current == this && (refresh || (LocalContext.IsMe(buyer) && applies != DiscountApplies(entry))))
+                GfReceipt.RefreshPrices();
+        }
     }
 
-    public void Deserialize(PacketReader reader)
-    {
-        Location = reader.Read<RunLocation>();
-        Buyer = reader.ReadULong();
-    }
-}
+    // 进入删牌界面时已有的优惠不会被队友消耗，只有按原价进入时才需要在确认后重新判断。
+    internal static Task<(bool, int)>? RemoveAtConfirmation(MerchantCardRemovalEntry entry, bool cancelable) =>
+        _current is { } store && store._purchases.TryGetValue(entry, out bool discounted) && !discounted
+            ? store.RemoveCard(entry, cancelable) : null;
 
-[HarmonyPatch(typeof(RunManager), "InitializeShared")]
-internal static class ReceiptListen
-{
-    private static void Postfix(RunManager __instance) => ReceiptOrders.Listen(__instance);
+    private async Task<(bool, int)> RemoveCard(MerchantCardRemovalEntry entry, bool cancelable)
+    {
+        var buyer = entry.Player;
+        var prefs = new CardSelectorPrefs(CardSelectorPrefs.RemoveSelectionPrompt, 1)
+        {
+            Cancelable = cancelable,
+            RequireManualConfirmation = true
+        };
+        var card = (await CardSelectCmd.FromDeckForRemoval(buyer, prefs)).FirstOrDefault();
+        if (card == null || _current != this) return (false, 0);
+
+        // 原版在选牌前就记下价格。改在确认后、实际移牌前取价，避免移牌期间再收到的优惠影响本单。
+        _purchases[entry] = await Decide(buyer);
+        if (_current != this) return (false, 0);
+        int cost = entry.Cost;
+        await CardPileCmd.RemoveFromDeck(card);
+        buyer.ExtraFields.CardShopRemovalsUsed++;
+        await PlayerCmd.LoseGold(cost, buyer, GoldLossType.Spent);
+        entry.SetUsed();
+        if (LocalContext.IsMe(buyer)) NRun.Instance?.MerchantRoom?.Inventory.OnCardRemovalUsed();
+        return (true, cost);
+    }
 }
 
 [HarmonyPatch(typeof(MerchantSynchronizer), nameof(MerchantSynchronizer.OnMerchantEntered))]
@@ -165,9 +151,26 @@ internal static class ReceiptPurchase
 {
     private static bool Prefix(MerchantSynchronizer __instance, Player player, uint entryId, ref Task<bool> __result)
     {
-        var ordered = ReceiptOrders.Enqueue(__instance, player, entryId);
-        if (ordered == null) return true;
-        __result = ordered;
+        var purchase = ReceiptOrders.Purchase(__instance, player, entryId);
+        if (purchase == null) return true;
+        __result = purchase;
+        return false;
+    }
+}
+
+/// <summary>仅接管需要等选牌结果才能确定优惠的付费删牌，免费删牌和其他场景沿用原版。</summary>
+[HarmonyPatch(typeof(MerchantCardRemovalEntry), "OnTryPurchaseInternal")]
+internal static class ReceiptRemoval
+{
+    private static readonly AccessTools.FieldRef<MerchantCardRemovalEntry, bool> Cancelable =
+        AccessTools.FieldRefAccess<MerchantCardRemovalEntry, bool>("_isCancelable");
+
+    private static bool Prefix(MerchantCardRemovalEntry __instance, bool ignoreCost, ref Task<(bool, int)> __result)
+    {
+        if (ignoreCost || __instance.Used) return true;
+        var removal = ReceiptOrders.RemoveAtConfirmation(__instance, Cancelable(__instance));
+        if (removal == null) return true;
+        __result = removal;
         return false;
     }
 }
@@ -181,5 +184,5 @@ internal static class ReceiptExit
 [HarmonyPatch(typeof(MerchantSynchronizer), nameof(MerchantSynchronizer.Dispose))]
 internal static class ReceiptDispose
 {
-    private static void Prefix() => ReceiptOrders.Stop();
+    private static void Prefix() => ReceiptOrders.Close();
 }

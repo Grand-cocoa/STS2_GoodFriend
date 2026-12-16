@@ -21,6 +21,61 @@ Expect(FriendRules.Meal(SoupChoice.Skipped, 0, 0) == default, "缺席玩家不�
 Expect(FriendRules.DiscountedPrice(10) == 0 && FriendRules.DiscountedPrice(25) == 0, "小票最多抵扣整笔售价");
 Expect(FriendRules.DiscountedPrice(75) == 50, "删牌服务同样减免25金币");
 
+// 甲、乙各持一张小票，丙不持票。成功交易才能发放或使用优惠。
+{
+    const ulong firstHolder = 7, secondHolder = 9, teammate = 12;
+    var shop = new ReceiptDiscounts();
+    shop.Complete(firstHolder, success: false, usedDiscount: false, hasReceipt: true);
+    Expect(shop.Remaining(secondHolder) == 0 && shop.Remaining(teammate) == 0, "持票者首次购物失败不发券");
+    shop.Complete(firstHolder, success: true, usedDiscount: false, hasReceipt: true);
+    Expect(shop.Remaining(firstHolder) == 0 && shop.Remaining(secondHolder) == 1 && shop.Remaining(teammate) == 1,
+        "甲首次成功购物，乙和丙各得一次，甲本人没有优惠");
+    shop.Complete(secondHolder, success: false, usedDiscount: true, hasReceipt: true);
+    Expect(shop.Remaining(secondHolder) == 1 && shop.Remaining(firstHolder) == 0 && shop.Remaining(teammate) == 1,
+        "乙取消删牌，自己的券保留，也不会向甲或丙发券");
+    shop.Complete(secondHolder, success: true, usedDiscount: true, hasReceipt: true);
+    Expect(shop.Remaining(firstHolder) == 1 && shop.Remaining(secondHolder) == 0 && shop.Remaining(teammate) == 2,
+        "乙用掉甲给的券时也可首次发券，丙累计两次");
+    shop.Complete(firstHolder, success: true, usedDiscount: true, hasReceipt: true);
+    shop.Complete(secondHolder, success: true, usedDiscount: false, hasReceipt: true);
+    Expect(shop.Remaining(firstHolder) == 0 && shop.Remaining(secondHolder) == 0 && shop.Remaining(teammate) == 2,
+        "两名持票者再次购物都不会重复发券");
+    shop.Complete(teammate, success: true, usedDiscount: true, hasReceipt: false);
+    Expect(shop.Remaining(teammate) == 1, "丙第一笔仅用一次，另一笔优惠留给下次购物");
+    shop.Complete(teammate, success: true, usedDiscount: true, hasReceipt: false);
+    Expect(shop.Remaining(teammate) == 0, "丙第二笔用完两位队友发放的优惠");
+
+    // 两位持票者同时按原价下单，两端按相反次序收到消息，但两人都应保留下次优惠。
+    foreach (bool firstHolderArrivesFirst in new[] { true, false })
+    {
+        var simultaneous = new ReceiptDiscounts();
+        ulong first = firstHolderArrivesFirst ? firstHolder : secondHolder;
+        ulong second = firstHolderArrivesFirst ? secondHolder : firstHolder;
+        simultaneous.Complete(first, success: true, usedDiscount: false, hasReceipt: true);
+        simultaneous.Complete(second, success: true, usedDiscount: false, hasReceipt: true);
+        Expect(simultaneous.Remaining(firstHolder) == 1 && simultaneous.Remaining(secondHolder) == 1
+            && simultaneous.Remaining(teammate) == 2, "同时原价下单时两端按各自收到的顺序仍得相同余额");
+    }
+
+    // 慢端先收到丙的核销，再收到两位队友的发券；显示余量不能为负，但核销记录仍须保留。
+    var delayed = new ReceiptDiscounts();
+    delayed.Complete(teammate, success: true, usedDiscount: true, hasReceipt: false);
+    Expect(delayed.Remaining(teammate) == 0, "先到的核销不会显示负数");
+    delayed.Complete(firstHolder, success: true, usedDiscount: false, hasReceipt: true);
+    Expect(delayed.Remaining(teammate) == 0, "迟到的第一张券抵消已发生的核销");
+    delayed.Complete(secondHolder, success: true, usedDiscount: false, hasReceipt: true);
+    Expect(delayed.Remaining(teammate) == 1, "后来发的第二张券仍可使用");
+
+    var nextShop = new ReceiptDiscounts();
+    Expect(nextShop.Remaining(teammate) == 0, "上家店的优惠已清零，丙打开删牌时没有可用次数");
+    nextShop.Complete(firstHolder, success: true, usedDiscount: false, hasReceipt: true);
+    bool discountAtConfirmation = nextShop.Remaining(teammate) > 0;
+    Expect(discountAtConfirmation, "丙选牌期间甲在新店首次消费，确认删牌时已有优惠");
+    nextShop.Complete(teammate, success: true, usedDiscount: discountAtConfirmation, hasReceipt: false);
+    Expect(nextShop.Remaining(teammate) == 0 && nextShop.Remaining(secondHolder) == 1,
+        "丙确认删牌只用掉自己新收到的优惠，乙的优惠仍在");
+}
+
 // 模拟原版先扣格挡、再扣生命的同一击，覆盖不足三点的尾数、刚好破盾和无法破盾。
 foreach (var (damage, block, blockLeft, hpLost) in new[]
 {

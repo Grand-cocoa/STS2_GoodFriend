@@ -1,10 +1,7 @@
-using System.Reflection.Emit;
-using HarmonyLib;
 using MegaCrit.Sts2.Core.Commands.Builders;
 using MegaCrit.Sts2.Core.Entities.Enchantments;
 using MegaCrit.Sts2.Core.Entities.Powers;
 using MegaCrit.Sts2.Core.Entities.Relics;
-using MegaCrit.Sts2.Core.Hooks;
 using MegaCrit.Sts2.Core.HoverTips;
 
 namespace GoodFriend;
@@ -47,42 +44,22 @@ public sealed class GfInsight : EnchantmentModel
     }
 }
 
-/// <summary>敌方只保留一个破绽，任意玩家的下一次攻击都能利用它。</summary>
+/// <summary>下次受到伤害时，在原版结算格挡前清空格挡并消耗标记，包括中毒等非攻击伤害。</summary>
 public sealed class GfWeakSpotPower : FriendPower
 {
     internal override string Illustration => "GF_WEAK_SPOT";
     public override PowerType Type => PowerType.Debuff;
     public override PowerStackType StackType => PowerStackType.Single;
-}
 
-/// <summary>在随机目标已经抽出、原版尚未计算格挡的唯一攻击伤害入口消费标记。</summary>
-[HarmonyPatch(typeof(AttackCommand), "ExecuteInternal", MethodType.Async)]
-internal static class WeakSpotAttack
-{
-    private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+    public override async Task BeforeDamageReceived(PlayerChoiceContext choiceContext, Creature target,
+        decimal amount, ValueProp props, Creature? dealer, CardModel? cardSource)
     {
-        var damage = AccessTools.Method(typeof(CreatureCmd), nameof(CreatureCmd.Damage),
-            [typeof(PlayerChoiceContext), typeof(IEnumerable<DamageTargetData>), typeof(decimal), typeof(ValueProp),
-                typeof(Creature), typeof(CardModel), typeof(CardPlay), typeof(ModifyDamageHookType)]);
-        var replacement = AccessTools.Method(typeof(WeakSpotAttack), nameof(ResolveDamage));
-        return new CodeMatcher(instructions).MatchStartForward(CodeMatch.Calls(damage))
-            .ThrowIfInvalid("找不到原版攻击结算入口，无法应用弱点锁定。")
-            .SetOperandAndAdvance(replacement).InstructionEnumeration();
-    }
+        // 原版对全场状态派发此回调，修正后不足 1 点的伤害按 0 点结算。
+        if (target != Owner || amount < 1m) return;
 
-    private static async Task<IEnumerable<DamageResult>> ResolveDamage(PlayerChoiceContext context,
-        IEnumerable<DamageTargetData> targets, decimal damage, ValueProp props, Creature? dealer,
-        CardModel? source, CardPlay? play, ModifyDamageHookType modifiers)
-    {
-        var hits = targets as IReadOnlyList<DamageTargetData> ?? targets.ToArray();
-        foreach (var hit in hits)
-        {
-            if (hit.target.GetPower<GfWeakSpotPower>() is not { } mark) continue;
-            // 破盾可能再引起攻击，先移除标记，格挡已经耗尽时也只触发一次。
-            await PowerCmd.Remove(mark);
-            if (hit.target.Block > 0)
-                await CreatureCmd.LoseBlock(context, hit.target, hit.target.Block, dealer);
-        }
-        return await CreatureCmd.Damage(context, hits, damage, props, dealer, source, play, modifiers);
+        // 破盾可能引起追加伤害，先移除标记以免重复触发。没有格挡时也消耗本次标记。
+        await PowerCmd.Remove(this);
+        if (target.Block > 0)
+            await CreatureCmd.LoseBlock(choiceContext, target, target.Block, dealer);
     }
 }

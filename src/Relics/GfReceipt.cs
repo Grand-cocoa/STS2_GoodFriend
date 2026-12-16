@@ -3,16 +3,24 @@ using HarmonyLib;
 using MegaCrit.Sts2.Core.Entities.Merchant;
 using MegaCrit.Sts2.Core.Entities.Relics;
 using MegaCrit.Sts2.Core.Helpers;
+using MegaCrit.Sts2.Core.Nodes;
 using MegaCrit.Sts2.Core.Nodes.Screens.Shops;
 using MegaCrit.Sts2.Core.Rooms;
 using MegaCrit.Sts2.Core.Runs;
 
 namespace GoodFriend;
 
-/// <summary>一张小票在本店依次经历待购物、队友可用和已核销。失败或取消的交易不会进入成功钩子。</summary>
+/// <summary>本店首次购物后给每位队友各发一次优惠。小票变灰只表示本店已发放。</summary>
 public sealed class GfReceipt : FriendRelic
 {
+    private static readonly Action<NMerchantSlot> UpdateSlot =
+        AccessTools.Method(typeof(NMerchantSlot), "UpdateVisual").CreateDelegate<Action<NMerchantSlot>>();
+
     public override RelicRarity Rarity => RelicRarity.Common;
+
+    // 闪电商店按选择次数结算，无法抵扣金币，抽取遗物时就排除小票。
+    protected override bool IsAllowedInternal(IRunState runState) =>
+        base.IsAllowedInternal(runState) && runState.GameMode != GameMode.Blitz;
 
     public override Task BeforeRoomEntered(AbstractRoom room)
     {
@@ -20,37 +28,23 @@ public sealed class GfReceipt : FriendRelic
         return Task.CompletedTask;
     }
 
-    internal static GfReceipt? Available(Player buyer)
+    internal void Issue()
     {
-        if (buyer.RunState.CurrentRoom is not MerchantRoom || buyer.RunState.GameMode == GameMode.Blitz) return null;
-        foreach (var player in buyer.RunState.Players)
-            if (player != buyer && player.GetRelic<GfReceipt>() is { Status: RelicStatus.Active, IsMelted: false } receipt)
-                return receipt;
-        return null;
+        Status = RelicStatus.Disabled;
+        Flash();
     }
 
-    public override Task AfterItemPurchased(Player player, MerchantEntry itemPurchased, int goldSpent)
+    // 只更新标价和颜色。刷新整份库存会再次触发原版卡牌生成修饰。
+    internal static void RefreshPrices()
     {
-        if (player.RunState.CurrentRoom is not MerchantRoom || player.RunState.GameMode == GameMode.Blitz)
-            return Task.CompletedTask;
-        if (player == Owner && Status == RelicStatus.Normal)
-            Status = RelicStatus.Active;
-        else if (player != Owner && Status == RelicStatus.Active)
-            Status = RelicStatus.Disabled;
-        else return Task.CompletedTask;
-
-        Flash();
-        // 只刷新本机货架，其他客户端也会收到同一笔成功交易。
-        var shop = RunManager.Instance.MerchantSynchronizer;
-        if (shop != null)
-            foreach (var entry in shop.GetLocalInventory().AllEntries)
-                entry.OnMerchantInventoryUpdated();
-        return Task.CompletedTask;
+        if (NRun.Instance?.MerchantRoom?.Inventory is not { } inventory) return;
+        foreach (var slot in inventory.GetAllSlots())
+            if (slot.Entry is { IsStocked: true }) UpdateSlot(slot);
     }
 
     internal static void ShowDiscount(NMerchantSlot slot)
     {
-        if (slot.Entry is { IsStocked: true } entry && Available(entry.Player) != null)
+        if (slot.Entry is { IsStocked: true } entry && ReceiptOrders.DiscountApplies(entry))
             slot.GetNode<Control>("%CostLabel").Modulate = StsColors.green;
     }
 }
@@ -61,7 +55,7 @@ internal static class ReceiptPrice
 {
     private static void Postfix(MerchantEntry __instance, ref int __result)
     {
-        if (GfReceipt.Available(__instance.Player) != null)
+        if (ReceiptOrders.DiscountApplies(__instance))
             __result = FriendRules.DiscountedPrice(__result);
     }
 }

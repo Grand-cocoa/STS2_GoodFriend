@@ -13,5 +13,6 @@
     <Compile Include="../src/Cards/HotPot/HotPotRules.cs" Link="HotPotRules.cs" />
     <Compile Include="../src/Cards/SaveShield/ShieldDamage.cs" Link="ShieldDamage.cs" />
     <Compile Include="../src/Events/FriendRules.cs" Link="FriendRules.cs" />
+    <Compile Include="../src/Relics/ReceiptDiscounts.cs" Link="ReceiptDiscounts.cs" />
   </ItemGroup>
 </Project>

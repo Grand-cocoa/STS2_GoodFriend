@@ -114,16 +114,16 @@ void Check(TypeDefinition patch, MethodDefinition? target)
         if (sharedPools != 1 || target.Parameters[2].Name != "isMultiplayer")
             errors.Add("生成房间时的共享事件池或联机参数发生变化。");
     }
-    if (patch.Name == "WeakSpotAttack")
+    if (patch.Name == "ReceiptRemoval")
     {
-        // 随机目标在此处已经确定，破盾必须早于伤害预结算。
-        var wrapper = patch.Methods.Single(m => m.Name == "ResolveDamage");
-        int damageCalls = target.Body.Instructions.Count(i => i.Operand is MethodReference method
-            && method.DeclaringType.Name == "CreatureCmd" && method.Name == "Damage"
-            && method.ReturnType.FullName == wrapper.ReturnType.FullName
-            && method.Parameters.Select(p => p.ParameterType.FullName)
-                .SequenceEqual(wrapper.Parameters.Select(p => p.ParameterType.FullName)));
-        if (damageCalls != 1) errors.Add($"弱点锁定预期拦截一处攻击伤害，实际找到 {damageCalls} 处。");
+        // 删牌确认沿用原版的可取消标记，发券和核销只重绘货架。两处非公开成员均由反射读取。
+        if (!target.DeclaringType.Fields.Any(f => f.Name == "_isCancelable" && !f.IsStatic
+            && f.FieldType.MetadataType == MetadataType.Boolean))
+            errors.Add("找不到原版删牌服务的可取消标记。");
+        var slot = game.GetType("MegaCrit.Sts2.Core.Nodes.Screens.Shops.NMerchantSlot");
+        if (!slot.Methods.Any(m => m.Name == "UpdateVisual" && m.IsVirtual && !m.HasParameters
+            && m.ReturnType.MetadataType == MetadataType.Void))
+            errors.Add("找不到原版商店货架的价格刷新方法。");
     }
     if (patch.Name is "KeyboardInspectPreview" or "KeyboardGridPreview")
     {
@@ -163,6 +163,23 @@ void Check(TypeDefinition patch, MethodDefinition? target)
             errors.Add($"{patch.Name}.{hook.Name} cannot bind {argument.Name} on {target.FullName}");
     }
 }
+
+// 弱点锁定依赖原版在受伤回调后重新计算格挡。检查实际扣血前的顺序，避免只检查攻击牌入口。
+var weakSpot = mod.GetType("GoodFriend.GfWeakSpotPower");
+if (!weakSpot.Methods.Any(m => m.Name == "BeforeDamageReceived" && m.IsVirtual && !m.IsNewSlot))
+    errors.Add("弱点锁定应使用原版受伤前回调。");
+var creatureCmd = game.GetType("MegaCrit.Sts2.Core.Commands.CreatureCmd");
+var damageCalls = creatureCmd.NestedTypes.Where(t => t.Name.StartsWith("<Damage>", StringComparison.Ordinal))
+    .SelectMany(t => t.Methods.Where(m => m.Name == "MoveNext"))
+    .Select(m => m.Body.Instructions.Select(i => i.Operand).OfType<MethodReference>().ToList());
+if (!damageCalls.Any(calls =>
+{
+    int before = calls.FindIndex(m => m.DeclaringType.Name == "Hook" && m.Name == "BeforeDamageReceived");
+    int resolve = calls.FindLastIndex(m => m.DeclaringType.Name == "CreatureCmd" && m.Name == "GetDamageResults");
+    int apply = calls.FindIndex(m => m.DeclaringType.Name == "CreatureCmd" && m.Name == "ApplyDamageResults");
+    return before >= 0 && before < resolve && resolve < apply;
+}))
+    errors.Add("原版伤害流程应在受伤前回调之后重新计算格挡，再应用伤害。");
 
 if (targetValidationPatches.Count != 1 || targetValidationPatches[0] != BorrowTargetPatch)
     errors.Add($"CardModel.IsValidTarget 应仅由 {BorrowTargetPatch} 修补，实际发现 {targetValidationPatches.Count} 个：{string.Join("、", targetValidationPatches)}。");
