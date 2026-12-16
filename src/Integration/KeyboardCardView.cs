@@ -1,4 +1,4 @@
-// 将代行和回收标记接入原版卡牌正文、悬停提示和预览界面。
+// 将事件和战斗标记接入原版卡牌正文、悬停提示和预览界面。
 using System.Reflection.Emit;
 using HarmonyLib;
 using MegaCrit.Sts2.Core.Helpers;
@@ -15,9 +15,11 @@ namespace GoodFriend;
 /// <summary>共享代行和回收的标签追加、手牌刷新及预览副本关联逻辑。</summary>
 internal static class KeyboardCardView
 {
-    /// <summary>原版先完成费用、附魔和侵蚀说明，再追加当前有效的代行和回收文字。</summary>
+    /// <summary>原版先完成关键词、费用、附魔和侵蚀说明，再追加各项标签。</summary>
     internal static void AppendLabel(CardModel card, ref string text)
     {
+        if (EventCardMarks.IsAged(card))
+            AppendGoldLabel(EventCardMarks.AgedLabel.GetFormattedText(), ref text);
         if (EventCardMarks.IsRecorded(card))
             AppendGoldLabel(EventCardMarks.RecordedLabel.GetFormattedText(), ref text);
         if (KeyboardMark.Find(card) is { } keyboard)
@@ -93,12 +95,14 @@ internal static class KeyboardUpgradeDescription
     private static void Postfix(CardModel __instance, ref string __result) => KeyboardCardView.AppendLabel(__instance, ref __result);
 }
 
-/// <summary>向原版卡牌悬停提示追加当前代行和回收的规则说明。</summary>
+/// <summary>向原版卡牌悬停提示追加事件和战斗标记的规则说明。</summary>
 [HarmonyPatch(typeof(CardModel), nameof(CardModel.HoverTips), MethodType.Getter)]
 internal static class KeyboardCardHover
 {
     private static void Postfix(CardModel __instance, ref IEnumerable<IHoverTip> __result)
     {
+        if (EventCardMarks.IsAged(__instance))
+            __result = __result.Append(EventCardMarks.AgedTip(__instance));
         if (EventCardMarks.IsRecorded(__instance))
             __result = __result.Append(EventCardMarks.RecordedTip());
         if (KeyboardMark.Find(__instance) is { } mark)

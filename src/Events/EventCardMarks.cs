@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 using HarmonyLib;
+using MegaCrit.Sts2.Core.Helpers;
 using MegaCrit.Sts2.Core.HoverTips;
 using MegaCrit.Sts2.Core.Localization;
 using MegaCrit.Sts2.Core.Saves.Runs;
@@ -7,14 +8,6 @@ using MegaCrit.Sts2.Core.Saves.Runs;
 namespace GoodFriend;
 
 /// <summary>跟随牌实例保存的事件属性。合影标签和失物复制品可以共存，也可以与附魔共存。</summary>
-[Flags]
-internal enum EventMark
-{
-    None = 0,
-    Recorded = 1,
-    Duplicate = 2
-}
-
 internal static class EventCardMarks
 {
     private const string SaveKey = nameof(FriendCard.GfEventFlags);
@@ -37,20 +30,45 @@ internal static class EventCardMarks
     internal static LocString RecordedLabel => new("cards", "GF_RECORDED.title");
     internal static IHoverTip RecordedTip() => new HoverTip(RecordedLabel, new LocString("cards", "GF_RECORDED.description"));
 
+    internal static bool IsAged(CardModel card) => (Read(card) & EventMark.Duplicate) != 0;
+    internal static bool TryGetWear(CardModel card, out int texture, out int defect) =>
+        AgedCardRules.TryGetWear(Read(card), out texture, out defect);
+    internal static LocString AgedLabel => new("cards", "GF_AGED.title");
+
+    // 沿用原牌的能量图标，跨角色认领时也使用牌面对应的颜色。
+    internal static IHoverTip AgedTip(CardModel card)
+    {
+        var description = new LocString("cards", "GF_AGED.description");
+        description.Add("energyPrefix", EnergyIconHelper.GetPrefix(card));
+        return new HoverTip(AgedLabel, description);
+    }
+
     internal static void MarkDuplicate(CardModel card)
     {
-        if ((Read(card) & EventMark.Duplicate) != 0) return;
-        Write(card, Read(card) | EventMark.Duplicate);
+        var run = card.RunState;
+        var current = Read(card);
+        var aged = AgedCardRules.Mark(current, run?.Rng.Seed ?? 0, run?.TotalFloor ?? 0,
+            run?.GetPlayerSlotIndex(card.Owner) ?? 0, card.Id.Entry);
+        if (aged == current) return;
+        Write(card, aged);
         ApplyRestrictions(card);
     }
 
-    private static void ApplyRestrictions(CardModel card)
+    // 部分牌升级会移除原生的虚无或消耗。只补本牌缺失的关键词，不把战斗中的临时效果写到牌上。
+    internal static void EnsureKeywords(CardModel card)
     {
-        card.AddKeyword(CardKeyword.Ethereal);
-        card.AddKeyword(CardKeyword.Exhaust);
-        // 原版 X 费和不可打出的牌没有可加一的固定费用。
+        var keywords = card.GetKeywordsWithSources(KeywordSources.Local);
+        if (!keywords.Contains(CardKeyword.Ethereal)) card.AddKeyword(CardKeyword.Ethereal);
+        if (!keywords.Contains(CardKeyword.Exhaust)) card.AddKeyword(CardKeyword.Exhaust);
+    }
+
+    // 只在初次生成、读档或降级重建基础费用后调用。临时减费仍由原版在基础费用之上结算。
+    internal static void ApplyRestrictions(CardModel card)
+    {
+        EnsureKeywords(card);
         int cost = card.EnergyCost.GetWithModifiers(CostModifiers.None);
-        if (!card.EnergyCost.CostsX && cost >= 0) card.EnergyCost.SetCustomBaseCost(cost + 1);
+        int agedCost = AgedCardRules.BaseCost(cost, card.EnergyCost.CostsX);
+        if (agedCost != cost) card.EnergyCost.SetCustomBaseCost(agedCost);
     }
 
     // 原版卡牌无法声明模组字段。只为带标记的实例扩展原版属性包，保留已有属性。
@@ -75,6 +93,26 @@ internal static class EventCardMarks
     {
         // 原版深拷贝已经保留关键词和费用，不能在进入战斗、预览时再次加费。
         if (OtherCards.TryGetValue(source, out var box)) Write(copy, box.Value);
+    }
+}
+
+/// <summary>原版降级会重置基础费用并重演剩余等级，最后按重建好的等级加一次费用。</summary>
+[HarmonyPatch(typeof(CardModel), nameof(CardModel.DowngradeInternal))]
+internal static class AgedCardDowngrade
+{
+    private static void Postfix(CardModel __instance)
+    {
+        if (EventCardMarks.IsAged(__instance)) EventCardMarks.ApplyRestrictions(__instance);
+    }
+}
+
+/// <summary>原版直接在当前费用上应用升级差额，保留既有加费，只需检查关键词。</summary>
+[HarmonyPatch(typeof(CardModel), nameof(CardModel.UpgradeInternal))]
+internal static class AgedCardUpgrade
+{
+    private static void Postfix(CardModel __instance)
+    {
+        if (EventCardMarks.IsAged(__instance)) EventCardMarks.EnsureKeywords(__instance);
     }
 }
 

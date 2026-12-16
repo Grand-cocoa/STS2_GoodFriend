@@ -1,4 +1,6 @@
 {
+  "GF_AGED.title": "Aged",
+  "GF_AGED.description": "This clearly isn't the original. The shopkeeper made a knockoff right in front of you.\nThis card costs {energyPrefix:energyIcons(1)} more and has Ethereal and Exhaust.",
   "GF_RECORDED.title": "On Film",
   "GF_RECORDED.description": "A strange camera captured this card. Every 3 cards On Film played by the party grant the photographer 1 Energy.",
   "GF_WORK_COVER.title": "Workers’ Comp",

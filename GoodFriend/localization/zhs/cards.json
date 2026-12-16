@@ -1,4 +1,6 @@
 {
+  "GF_AGED.title": "老旧",
+  "GF_AGED.description": "这显然不是原来那张，那位老板当着你的面做了一张盗版。\n此卡{energyPrefix:energyIcons(1)}+1，带有虚无和消耗。",
   "GF_RECORDED.title": "被记录",
   "GF_RECORDED.description": "这张牌曾被一台奇怪的照相机记录下来。全队每打出3张被记录的牌，摄影师获得1点能量。",
   "GF_WORK_COVER.title": "工伤报销",

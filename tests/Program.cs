@@ -21,6 +21,36 @@ Expect(FriendRules.Meal(SoupChoice.Skipped, 0, 0) == default, "缺席玩家不�
 Expect(FriendRules.DiscountedPrice(10) == 0 && FriendRules.DiscountedPrice(25) == 0, "小票最多抵扣整笔售价");
 Expect(FriendRules.DiscountedPrice(75) == 50, "删牌服务同样减免25金币");
 
+// 失物招领只保存两组样式的编号。直接按旧存档和新存档的整数布局读回，防止升级时交换纹理和瑕疵。
+{
+    Expect(!AgedCardRules.TryGetWear(EventMark.None, out _, out _) &&
+        !AgedCardRules.TryGetWear(EventMark.Recorded, out _, out _), "普通牌和仅被记录的牌不显示老旧");
+    Expect(AgedCardRules.TryGetWear((EventMark)2, out int texture, out int defect) && texture == 0 && defect == 0,
+        "旧复制品沿用基本老旧且没有额外瑕疵");
+    Expect(AgedCardRules.Mark((EventMark)3, 12, 3, 1, "STRIKE") == (EventMark)3,
+        "旧复制品再次标记不重抽、不丢合影标记");
+    var combinations = new HashSet<(int, int)>();
+    for (ulong seed = 0; seed < 256; seed++)
+    {
+        var marks = AgedCardRules.Mark(EventMark.Recorded, seed, 8, 1, "STRIKE");
+        if (!AgedCardRules.TryGetWear(marks, out texture, out defect) ||
+            (int)marks != (3 | texture << 2 | defect << 4))
+            throw new InvalidOperationException("老旧样式和合影标记未按存档位保留");
+        combinations.Add((texture, defect));
+    }
+    Expect(combinations.Count == 16, "纹理和印刷瑕疵的十六种组合均可生成");
+    var seats = Enumerable.Range(0, 3).ToArray();
+    EventMark Print(int slot) => AgedCardRules.Mark(EventMark.None, 278, 8, slot, "STRIKE");
+    var firstClient = seats.ToDictionary(slot => slot, Print);
+    Expect(firstClient.Values.Distinct().Count() > 1 && seats.Reverse().All(slot => firstClient[slot] == Print(slot)),
+        "每个认领人独立确定样式，另一端按相反顺序生成仍逐人一致");
+    Expect(AgedCardRules.Mark(Print(0), 23, 7, 2, "STRIKE") == Print(0), "再次标记同一张牌不改变原有样式");
+    Expect(AgedCardRules.BaseCost(0, false) == 1 && AgedCardRules.BaseCost(1, false) == 2,
+        "按当前等级计算，固定零费变一费，一费变两费");
+    Expect(AgedCardRules.BaseCost(0, true) == 0 && AgedCardRules.BaseCost(-1, false) == -1,
+        "X费和无固定费用不加费");
+}
+
 // 甲、乙各持一张小票，丙不持票。成功交易才能发放或使用优惠。
 {
     const ulong firstHolder = 7, secondHolder = 9, teammate = 12;

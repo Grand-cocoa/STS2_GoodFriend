@@ -57,7 +57,8 @@ def main():
         checker.mkdir()
         for project in (staging, checker):
             shutil.copyfile(ROOT / "project.godot", project / "project.godot")
-        shutil.copytree(ROOT / "GoodFriend", staging / "GoodFriend", ignore=shutil.ignore_patterns("*.import"))
+        # 着色器和纸面脚本按资源路径加载，不把编辑器生成的 UID 旁文件写入资源清单。
+        shutil.copytree(ROOT / "GoodFriend", staging / "GoodFriend", ignore=shutil.ignore_patterns("*.import", "*.uid"))
         for name, relative_path in EVENT_ART.items():
             destination = staging / relative_path
             destination.parent.mkdir(parents=True, exist_ok=True)
