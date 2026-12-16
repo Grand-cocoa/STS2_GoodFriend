@@ -9,6 +9,9 @@ void Expect(bool actual, string scenario)
 }
 
 // 选择喝汤的人数和最后实际喝到的人数可能不同，洗碗工钱取前者。
+Expect(!FriendRules.CanTakePot(1), "仅剩1点生命时不能端锅");
+Expect(!FriendRules.CanTakePot(6), "恰好6点生命时不能端锅");
+Expect(FriendRules.CanTakePot(7), "7点生命时允许端锅");
 Expect(FriendRules.Meal(SoupChoice.Drink, 1, 0) == new SoupReward(Health: 12), "独自喝汤");
 Expect(FriendRules.Meal(SoupChoice.Drink, 3, 0) == new SoupReward(Health: 3), "多人分汤");
 Expect(FriendRules.Meal(SoupChoice.Drink, 1, 1) == default, "锅被端走时没有汤");
@@ -18,6 +21,18 @@ Expect(FriendRules.Meal(SoupChoice.Wash, 0, 0) == new SoupReward(Gold: 30), "全
 Expect(FriendRules.Meal(SoupChoice.Take, 1, 1) == new SoupReward(GetsPot: true), "独自端走空锅");
 Expect(FriendRules.Meal(SoupChoice.Take, 0, 3) == new SoupReward(Health: -6), "多人争锅各失去生命");
 Expect(FriendRules.Meal(SoupChoice.Skipped, 0, 0) == default, "缺席玩家不参与结算");
+// 藏宝图可以正常转交，但不能在失物招领中复制。普通牌仍按原规则处理。
+foreach (bool isMap in new[] { false, true })
+{
+    Expect(FriendRules.ResolveLostItem(isMap, 0) == LostItemAction.Return, "无人认领时退回原件");
+    Expect(FriendRules.ResolveLostItem(isMap, 1) == LostItemAction.Transfer, "一人认领时转交给认领人");
+}
+foreach (int count in new[] { 2, 3 })
+{
+    Expect(FriendRules.ResolveLostItem(true, count) == LostItemAction.Destroy, $"{count} 人认领同一张藏宝图时只销毁原件");
+    Expect(FriendRules.ResolveLostItem(false, count) == LostItemAction.Copy, $"{count} 人认领同一张普通牌时照常发放复制品");
+}
+
 Expect(FriendRules.DiscountedPrice(10) == 0 && FriendRules.DiscountedPrice(25) == 0, "小票最多抵扣整笔售价");
 Expect(FriendRules.DiscountedPrice(75) == 50, "删牌服务同样减免25金币");
 
