@@ -3,6 +3,7 @@ using HarmonyLib;
 using MegaCrit.Sts2.Core.Helpers;
 using MegaCrit.Sts2.Core.HoverTips;
 using MegaCrit.Sts2.Core.Localization;
+using MegaCrit.Sts2.Core.Models.Enchantments;
 using MegaCrit.Sts2.Core.Saves.Runs;
 
 namespace GoodFriend;
@@ -67,7 +68,7 @@ internal static class EventCardMarks
     {
         EnsureKeywords(card);
         int cost = card.EnergyCost.GetWithModifiers(CostModifiers.None);
-        int agedCost = AgedCardRules.BaseCost(cost, card.EnergyCost.CostsX);
+        int agedCost = AgedCardRules.BaseCost(cost, card.EnergyCost.CostsX, card.Enchantment is TezcatarasEmber);
         if (agedCost != cost) card.EnergyCost.SetCustomBaseCost(agedCost);
     }
 
@@ -96,7 +97,7 @@ internal static class EventCardMarks
     }
 }
 
-/// <summary>原版降级会重置基础费用并重演剩余等级，最后按重建好的等级加一次费用。</summary>
+/// <summary>原版降级会重建等级和附魔，等两者恢复后再按老旧规则结算费用。</summary>
 [HarmonyPatch(typeof(CardModel), nameof(CardModel.DowngradeInternal))]
 internal static class AgedCardDowngrade
 {

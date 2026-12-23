@@ -39,6 +39,10 @@ internal static class AgedCardRules
         return (marks & EventMark.Duplicate) != 0;
     }
 
-    // 原版用负数表示无固定费用。X 费内部的基础值为零，需与真正的零费分开。
-    internal static int BaseCost(int cost, bool costsX) => costsX || cost < 0 ? cost : cost + Surcharge;
+    // X 费和无固定费用沿用原版。余烬指定的零费优先于老旧，普通零费牌仍需加费。
+    internal static int BaseCost(int cost, bool costsX, bool hasEmber)
+    {
+        if (costsX || cost < 0) return cost;
+        return hasEmber ? 0 : cost + Surcharge;
+    }
 }

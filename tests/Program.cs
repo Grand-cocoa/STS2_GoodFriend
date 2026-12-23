@@ -60,9 +60,11 @@ Expect(FriendRules.DiscountedPrice(75) == 50, "删牌服务同样减免25金币"
     Expect(firstClient.Values.Distinct().Count() > 1 && seats.Reverse().All(slot => firstClient[slot] == Print(slot)),
         "每个认领人独立确定样式，另一端按相反顺序生成仍逐人一致");
     Expect(AgedCardRules.Mark(Print(0), 23, 7, 2, "STRIKE") == Print(0), "再次标记同一张牌不改变原有样式");
-    Expect(AgedCardRules.BaseCost(0, false) == 1 && AgedCardRules.BaseCost(1, false) == 2,
+    Expect(AgedCardRules.BaseCost(0, false, hasEmber: false) == 1 && AgedCardRules.BaseCost(1, false, hasEmber: false) == 2,
         "按当前等级计算，固定零费变一费，一费变两费");
-    Expect(AgedCardRules.BaseCost(0, true) == 0 && AgedCardRules.BaseCost(-1, false) == -1,
+    Expect(AgedCardRules.BaseCost(0, false, hasEmber: true) == 0, "余烬已将费用归零时，老旧不再加费");
+    Expect(AgedCardRules.BaseCost(1, false, hasEmber: true) == 0, "重建后的基础费用非零时，余烬仍优先于老旧");
+    Expect(AgedCardRules.BaseCost(0, true, hasEmber: false) == 0 && AgedCardRules.BaseCost(-1, false, hasEmber: false) == -1,
         "X费和无固定费用不加费");
 }
 
