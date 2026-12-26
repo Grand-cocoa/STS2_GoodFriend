@@ -2,13 +2,13 @@
 
 《好朋友》是《杀戮尖塔 2》的 2 至 4 人合作卡牌 Mod，支持简体中文和英文。每位玩家开局各有一张《好多人啊》，爬塔途中还能获得 19 张常规多人牌。
 
-**正式版 v1.0.1**，按游戏 v0.114.0 构建。[下载安装包（ZIP）](https://github.com/Grand-cocoa/STS2_GoodFriend/releases/download/v1.0.1/GoodFriend-1.0.1.zip) · [查看发布说明](https://github.com/Grand-cocoa/STS2_GoodFriend/releases/tag/v1.0.1) · [更新日志](CHANGELOG.md)
+**最新正式版**：[下载安装包（ZIP）及查看发布说明](https://github.com/Grand-cocoa/STS2_GoodFriend/releases/latest) · [更新日志](CHANGELOG.md)。支持的游戏版本以发布说明为准。
 
 准备开发新卡时，可以从[项目架构与开发指南](docs/项目架构.md)找到实现和测试的位置。修改公共代码前，可查[卡牌基类与战斗机制对照](docs/卡牌基类与战斗机制.md)，了解哪些牌会受到影响。
 
 ## 安装
 
-1. 房主和队友都下载上方的 `GoodFriend-1.0.1.zip`，确保每个人安装同一版本。
+1. 房主和队友都从上方最新正式版的 Assets（资源）中下载 `GoodFriend-<版本>.zip`，确保每个人安装同一版本。
 2. 在 Steam 库中右击《杀戮尖塔 2》，选择「管理」→「浏览本地文件」。将压缩包里的整个 `GoodFriend` 文件夹解压到游戏目录下的 `mods` 文件夹里。
 3. 确认 `mods/GoodFriend/` 内有 `GoodFriend.json`、`GoodFriend.dll` 和 `GoodFriend.pck` 三个文件。启动游戏，在模组列表中启用「好朋友」，重新启动后创建多人新局。
 
